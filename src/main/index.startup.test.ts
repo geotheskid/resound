@@ -62,7 +62,9 @@ vi.mock('electron', async () => {
     },
     dialog: { showErrorBox: mocks.showErrorBox },
     ipcMain: { on: mocks.ipcOn, handle: mocks.ipcHandle },
-    nativeTheme: {}
+    nativeTheme: {},
+    clipboard: { writeText: vi.fn(), readText: () => '', writeImage: vi.fn() },
+    powerMonitor: { isOnBatteryPower: () => false, on: vi.fn() }
   }
 })
 vi.mock('@shared/identity', async (importOriginal) => ({
@@ -106,6 +108,7 @@ vi.mock('./audio', () => ({
   handleVisualFrame: vi.fn(),
   onVisualFrame: vi.fn(),
   onAudioStatusChange: vi.fn(),
+  setAudioMood: vi.fn(),
   isAudioView: () => false
 }))
 vi.mock('./visualizer', () => ({
@@ -114,12 +117,43 @@ vi.mock('./visualizer', () => ({
   onVisualizerChange: vi.fn(),
   setVisualViewLook: vi.fn()
 }))
+// 0.11.0's modules: your listening, the sound settings and the desktop's files stay out of tests.
+vi.mock('./listening', () => ({
+  applyListening: vi.fn(),
+  flushListening: vi.fn(),
+  getListeningData: () => ({
+    plays: [],
+    ratings: {},
+    notes: {},
+    folders: [],
+    pins: [],
+    hidden: [],
+    earned: {},
+    deaths: 0
+  }),
+  getListeningView: () => null,
+  noteReturnByDeath: vi.fn(),
+  onAchievement: vi.fn(),
+  onListeningChange: vi.fn(),
+  startListening: vi.fn()
+}))
+vi.mock('./sound', () => ({
+  applySound: vi.fn(),
+  soundSleepChanged: vi.fn(),
+  startSound: vi.fn(),
+  stopSound: vi.fn()
+}))
+vi.mock('./custom-icon', () => ({ chooseCustomIcon: vi.fn(), customIconDataUrl: () => '' }))
+vi.mock('./desktop-colours', () => ({ writeDesktopColours: vi.fn() }))
+vi.mock('./autostart', () => ({ setStartAtLogin: vi.fn() }))
+vi.mock('./dnd', () => ({ doNotDisturb: () => Promise.resolve(false) }))
 vi.mock('./lyrics', () => ({
   getLyricsState: () => ({ state: 'idle' }),
   noticeNowPlaying: vi.fn(),
   nudgeLyrics: vi.fn(),
   onLyricsChange: vi.fn(),
-  retryLyrics: vi.fn()
+  retryLyrics: vi.fn(),
+  setLyricsWanted: vi.fn()
 }))
 vi.mock('./background', () => ({
   choosePicture: vi.fn(),
@@ -132,7 +166,7 @@ vi.mock('./page-status', () => ({
   runPageStatusAction: vi.fn(),
   showPageStatus: mocks.showPageStatus
 }))
-vi.mock('./tray', () => ({ createTray: vi.fn() }))
+vi.mock('./tray', () => ({ createTray: vi.fn(), refreshTray: vi.fn() }))
 // The shortcuts and playback control: the real ones register system-wide keys, load the native
 // media helper and ask Linux's D-Bus and sound server, none of which a test should do.
 vi.mock('./shortcuts', () => ({

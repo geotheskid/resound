@@ -43,6 +43,12 @@ export type Activity = {
 export type PresenceOptions = {
   /** Keep the card while a track is paused, without the progress bar. Off clears it. */
   showWhenPaused: boolean
+  /** The progress bar under the title (0.11.0). Missing means shown. */
+  showProgress?: boolean
+  /** The buttons friends can click: both, the track's only, or none. Missing means both. */
+  buttons?: 'both' | 'track' | 'none'
+  /** ReSound's badge in the corner of the cover. Missing means shown. */
+  showLogo?: boolean
 }
 
 /**
@@ -98,7 +104,9 @@ export function buildActivity(
     // Artwork when there is some, with our logo in the corner; our logo alone when there is not.
     // Never the logo twice.
     assets: artwork
-      ? { large_image: artwork, small_image: PRESENCE_LOGO, small_text: 'BetterSoundCloud' }
+      ? options.showLogo === false
+        ? { large_image: artwork }
+        : { large_image: artwork, small_image: PRESENCE_LOGO, small_text: 'BetterSoundCloud' }
       : { large_image: PRESENCE_LOGO, large_text: 'BetterSoundCloud' },
     instance: false
   }
@@ -107,7 +115,7 @@ export function buildActivity(
   const state = playing ? artist : artist ? `${artist} · Paused` : 'Paused'
   if (state) activity.state = fit(state)
 
-  if (playing) {
+  if (playing && options.showProgress !== false) {
     const start = now - elapsed * 1000
     activity.timestamps = duration > 0 ? { start, end: start + duration * 1000 } : { start }
   }
@@ -115,9 +123,10 @@ export function buildActivity(
   // Shown to everyone looking at the profile — Discord hides buttons from the user themselves.
   // Two is Discord's limit. The track comes first: it is what someone looking at the card most
   // likely wants. `url` is already a clean https soundcloud.com link (see readNowPlaying).
-  activity.buttons = url
-    ? [{ label: 'Listen on SoundCloud', url }, PROJECT_BUTTON]
-    : [PROJECT_BUTTON]
+  const buttons = options.buttons ?? 'both'
+  const track = url ? [{ label: 'Listen on SoundCloud', url }] : []
+  if (buttons === 'both') activity.buttons = [...track, PROJECT_BUTTON]
+  else if (buttons === 'track' && track.length > 0) activity.buttons = track
 
   return activity
 }

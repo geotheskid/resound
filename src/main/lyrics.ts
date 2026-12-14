@@ -115,7 +115,7 @@ export async function lookUpLyrics(
 type Cached = Lookup
 
 /** The two views that show lyrics. */
-export type LyricsViewer = 'pane' | 'showcase'
+export type LyricsViewer = 'pane' | 'showcase' | 'pill'
 
 /** Who has lyrics on screen. LRCLIB is only asked while someone does. */
 const wantedBy = new Set<LyricsViewer>()

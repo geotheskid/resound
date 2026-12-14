@@ -9,6 +9,14 @@ tray and themes and plugins of your own.
 
 ## What ReSound adds
 
+- **0.11.0, sixty more**: Settings → Your listening (Wrapped, history, stars, notes, folders,
+  achievements, pinned pages, hidden artists, all kept on this computer); a command palette on
+  Ctrl+K; Settings → Sound (loudness levelling, soft fades, equaliser presets, per-output
+  presets, a quieter night, a fading sleep timer); eight character packs; curtain patterns; live
+  and seasonal wallpapers; day and night looks; your own icon; pill skins, a tiny dot size, a hover
+  card, lyrics, mood light and click-through; pill placement through Hyprland (snap, remember,
+  screen under the mouse, hide on workspaces); start at login, quiet in Do Not Disturb and a
+  battery saver. The full list is in CHANGELOG.md.
 - **Customize** (Settings → Customize, 0.10.0): eight one-click looks, then every part of the
   look on its own. Page background (black, tinted, the cover's colours or an aurora), the window
   frame, the font, density, frame width, corners, the sidebar's side, cover corners and hover,

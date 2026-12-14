@@ -94,6 +94,10 @@ let visualWanted = false
 let waveWanted = false
 const frameListeners = new Set<(frame: VisualFrame) => void>()
 let started = false
+/** Settings → Sound: levelling, ReSound's own volume, the soft fades' counter. */
+let shape = { levelling: false, gain: 1, dip: 0 }
+/** The pill's mood light wants the visualizer frames too. */
+let moodWanted = false
 
 /** Once, at startup. In safe mode the engine never runs. */
 export function startAudioEngine(options: { safeMode: boolean }): void {
@@ -153,10 +157,36 @@ export function setAudioVisual(wanted: boolean, wave = false): void {
   reconcile()
 }
 
+/** Settings → Sound (main/sound.ts): levelling and ReSound's own volume in the engine. */
+export function setAudioShape(next: { levelling: boolean; gain: number }): void {
+  const gain = Math.min(1, Math.max(0, Number.isFinite(next.gain) ? next.gain : 1))
+  if (next.levelling === shape.levelling && gain === shape.gain) return
+  shape = { ...shape, levelling: next.levelling, gain }
+  reconcile()
+}
+
+/** A soft fade between tracks: the engine dips and comes back, if it is running. */
+export function dipAudio(): void {
+  if (engine.state !== 'running') return
+  shape = { ...shape, dip: shape.dip + 1 }
+  sendConfig()
+}
+
+/** The pill's mood light: run the engine and send its frames, like a visualizer on screen. */
+export function setAudioMood(wanted: boolean): void {
+  if (wanted === moodWanted) return
+  moodWanted = wanted
+  reconcile()
+}
+
+function framesWanted(): boolean {
+  return visualWanted || moodWanted
+}
+
 /** A frame from the audio view, already shaped by `readVisualFrame`. */
 export function handleVisualFrame(frame: VisualFrame): void {
   // A frame still in flight when the last visualizer closed is nobody's.
-  if (!visualWanted) return
+  if (!framesWanted()) return
   for (const listener of frameListeners) {
     try {
       listener(frame)
@@ -240,7 +270,13 @@ function reconcile(): void {
   const pitch = combinePitch(pitches.values())
   // The shifter failing says nothing about the rest: once nothing asks for a shift, try again.
   if (latched?.reason === 'pitch-failed' && pitch === 0) latched = null
-  if (pitch === 0 && (filters.length === 0 || isFlat(filters)) && !visualWanted) {
+  if (
+    pitch === 0 &&
+    (filters.length === 0 || isFlat(filters)) &&
+    !framesWanted() &&
+    !shape.levelling &&
+    shape.gain >= 1
+  ) {
     // Nothing is asked: forget any earlier failure, so asking again tries again.
     latched = null
     crashes = 0
@@ -317,8 +353,11 @@ function sendConfig(): void {
     pitch: combinePitch(pitches.values()),
     filters,
     preampDb: -headroomDb(filters),
-    visual: visualWanted,
-    visualWave: waveWanted
+    visual: framesWanted(),
+    visualWave: waveWanted,
+    levelling: shape.levelling,
+    gain: shape.gain,
+    dip: shape.dip
   }
   view.webContents.send(CH.audioConfigure, config)
 }
@@ -394,6 +433,8 @@ export function resetAudioEngineForTests(): void {
   listeners.clear()
   frameListeners.clear()
   visualWanted = false
+  moodWanted = false
+  shape = { levelling: false, gain: 1, dip: 0 }
   waveWanted = false
   engine = { state: 'off' }
   latched = null

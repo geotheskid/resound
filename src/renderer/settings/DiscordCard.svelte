@@ -23,7 +23,16 @@
 
   const enabled = $derived(values['discord.enabled'])
   const activity = $derived(
-    buildActivity(nowPlaying, { showWhenPaused: values['discord.showWhenPaused'] }, now)
+    buildActivity(
+      nowPlaying,
+      {
+        showWhenPaused: values['discord.showWhenPaused'],
+        showProgress: values['discord.showProgress'],
+        buttons: values['discord.buttons'],
+        showLogo: values['discord.showLogo']
+      },
+      now
+    )
   )
   const artwork = $derived(
     activity && activity.assets.large_image !== PRESENCE_LOGO ? activity.assets.large_image : ''

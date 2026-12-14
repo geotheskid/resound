@@ -18,10 +18,14 @@ export const SECTIONS = [
   'appearance',
   'themes',
   'customize',
+  'sound',
   'discord',
   'plugins',
   'shortcuts',
   'advanced',
+  // Your listening: the stats, Wrapped, history, ratings, folders and achievements
+  // (Listening.svelte), then its few settings.
+  'listening',
   // No settings of its own: the version, what is new in it, and where to report a problem.
   'about'
 ] as const
@@ -37,10 +41,12 @@ export const SECTION_LABELS: Record<Section, string> = {
   appearance: 'Appearance',
   themes: 'Themes',
   customize: 'Customize',
+  sound: 'Sound',
   discord: 'Discord',
   plugins: 'Plugins',
   shortcuts: 'Shortcuts',
   advanced: 'Advanced',
+  listening: 'Your listening',
   about: 'About'
 }
 
@@ -196,6 +202,27 @@ export const SETTINGS = {
     label: 'Notify me when the track changes',
     section: 'general',
     help: 'A notification with the cover, title and artist, only while ReSound isn’t in front.'
+  },
+  'general.quietInDnd': {
+    kind: 'boolean',
+    default: true,
+    label: 'Quiet during Do Not Disturb',
+    section: 'general',
+    help: 'No track or achievement notifications while noctalia’s Do Not Disturb is on.'
+  },
+  'general.startAtLogin': {
+    kind: 'boolean',
+    default: false,
+    label: 'Start when you log in',
+    section: 'general',
+    help: 'Opens ReSound as the pill when your desktop starts.'
+  },
+  'general.batterySaver': {
+    kind: 'boolean',
+    default: false,
+    label: 'Save battery when unplugged',
+    section: 'general',
+    help: 'On battery: no animations, wallpaper, mood light or visualizer.'
   },
   // Read when the window closes (`keepsRunningWhenClosed` in index.ts), so it applies at once.
   'general.minimizeToTray': {
@@ -774,6 +801,23 @@ export const SETTINGS = {
     group: 'Motion',
     help: 'ReSound’s moon, shown for a moment while the window is covered.'
   },
+  'look.curtainPattern': {
+    kind: 'enum',
+    default: 'velvet',
+    options: ['velvet', 'ice', 'flames', 'stars', 'roses', 'clockwork'],
+    labels: {
+      velvet: 'Velvet folds',
+      ice: 'Ice crystals',
+      flames: 'Flames',
+      stars: 'Stars',
+      roses: 'Roses',
+      clockwork: 'Clockwork'
+    },
+    label: 'Curtain pattern',
+    section: 'customize',
+    group: 'Motion',
+    help: 'What the stage curtains are made of.'
+  },
   'look.sidebarIndicator': {
     kind: 'boolean',
     default: true,
@@ -808,15 +852,23 @@ export const SETTINGS = {
     group: 'Motion',
     help: 'The little animation beside the playing track in the sidebar and the pill.'
   },
+  'look.typewriter': {
+    kind: 'boolean',
+    default: false,
+    label: 'Typewriter titles',
+    section: 'customize',
+    group: 'Motion',
+    help: 'Each new track’s name types itself out in the pill and the sidebar.'
+  },
   'pill.size': {
     kind: 'enum',
     default: 'regular',
-    options: ['compact', 'regular', 'large'],
-    labels: { compact: 'Compact', regular: 'Regular', large: 'Large' },
+    options: ['dot', 'compact', 'regular', 'large'],
+    labels: { dot: 'Tiny dot', compact: 'Compact', regular: 'Regular', large: 'Large' },
     label: 'Size',
     section: 'customize',
     group: 'Pill player',
-    help: 'Compact drops the track name; Large adds a volume row.'
+    help: 'Tiny dot grows into the pill when you point at it; Compact drops the track name; Large adds volume buttons.'
   },
   'pill.colour': {
     kind: 'enum',
@@ -924,6 +976,478 @@ export const SETTINGS = {
     group: 'Pill player',
     help: 'The pill fades away while paused and comes back when music plays.'
   },
+  'pill.skin': {
+    kind: 'enum',
+    default: 'capsule',
+    options: ['capsule', 'vinyl', 'cassette', 'walkman', 'crystal'],
+    labels: {
+      capsule: 'Capsule',
+      vinyl: 'Vinyl record',
+      cassette: 'Cassette tape',
+      walkman: 'Walkman',
+      crystal: 'Crystal'
+    },
+    label: 'Skin',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'How the pill is drawn. Every skin has the same buttons.'
+  },
+  'pill.peek': {
+    kind: 'boolean',
+    default: true,
+    label: 'Card on hover',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Point at the pill for a big cover, your recent tracks and a search box.'
+  },
+  'pill.lyrics': {
+    kind: 'boolean',
+    default: false,
+    label: 'Lyrics in the pill',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The line being sung, under the title. Asks LRCLIB for the lyrics, like the lyrics pane.'
+  },
+  'pill.moodLight': {
+    kind: 'boolean',
+    default: false,
+    label: 'Mood light',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The pill’s glow pulses with the beat. Runs ReSound’s audio engine while it’s on.'
+  },
+  'pill.timerRing': {
+    kind: 'boolean',
+    default: true,
+    label: 'Sleep timer ring',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'A ring around the cover counts down the sleep timer.'
+  },
+  'pill.gestures': {
+    kind: 'boolean',
+    default: true,
+    label: 'Swipe to skip',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Swipe sideways on a touchpad over the pill to skip back or forward.'
+  },
+  'pill.clickThrough': {
+    kind: 'boolean',
+    default: false,
+    label: 'Clicks pass through',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The pill ignores the mouse, so it never blocks what’s under it. Turn it off from the tray.'
+  },
+  'pill.snap': {
+    kind: 'boolean',
+    default: true,
+    label: 'Snap to edges',
+    section: 'customize',
+    group: 'Pill placement',
+    help: 'Let go near a screen edge or corner and the pill clicks into place. Hyprland only.'
+  },
+  'pill.rememberPosition': {
+    kind: 'boolean',
+    default: true,
+    label: 'Remember where it was',
+    section: 'customize',
+    group: 'Pill placement',
+    help: 'The pill comes back where you left it. Hyprland only.'
+  },
+  'pill.screen': {
+    kind: 'enum',
+    default: 'remember',
+    options: ['remember', 'mouse'],
+    labels: { remember: 'The one it was on', mouse: 'The one the mouse is on' },
+    label: 'Screen',
+    section: 'customize',
+    group: 'Pill placement',
+    help: 'Which screen the pill appears on. Hyprland only.'
+  },
+  'pill.hideOnWorkspaces': {
+    kind: 'string',
+    default: '',
+    label: 'Hide on workspaces',
+    section: 'customize',
+    group: 'Pill placement',
+    help: 'Workspace numbers or names, separated by commas, like 5, 6. Hyprland only.'
+  },
+  'look.wallpaper': {
+    kind: 'enum',
+    default: 'none',
+    options: ['none', 'particles', 'rain', 'petals', 'snow', 'stars', 'fireflies', 'leaves'],
+    labels: {
+      none: 'None',
+      particles: 'Floating particles',
+      rain: 'Rain',
+      petals: 'Cherry blossoms',
+      snow: 'Snow',
+      stars: 'Twinkling stars',
+      fireflies: 'Fireflies',
+      leaves: 'Autumn leaves'
+    },
+    label: 'Animated wallpaper',
+    section: 'customize',
+    group: 'Behind the page',
+    help: 'Moves slowly behind SoundCloud’s page, in your colour.'
+  },
+  'look.seasonal': {
+    kind: 'boolean',
+    default: false,
+    label: 'Change with the seasons',
+    section: 'customize',
+    group: 'Behind the page',
+    help: 'Snow in winter, blossoms in spring, fireflies in summer and leaves in autumn.'
+  },
+  'look.dayNight': {
+    kind: 'boolean',
+    default: false,
+    label: 'Switch looks by time of day',
+    section: 'customize',
+    group: 'Day and night',
+    help: 'One look in the day and another at night, switched by itself.'
+  },
+  'look.dayLook': {
+    kind: 'enum',
+    default: 'green-room',
+    options: [
+      'moonlit',
+      'green-room',
+      'match-the-music',
+      'neon',
+      'crimson',
+      'cosy',
+      'minimal',
+      'witch',
+      'pack-emilia',
+      'pack-rem',
+      'pack-ram',
+      'pack-beatrice',
+      'pack-echidna',
+      'pack-satella',
+      'pack-puck',
+      'pack-subaru'
+    ],
+    labels: {
+      moonlit: 'Moonlit',
+      'green-room': 'Green room',
+      'match-the-music': 'Match the music',
+      neon: 'Neon Rem',
+      crimson: 'Return by Death',
+      cosy: 'Candlelight',
+      minimal: 'Minimal',
+      witch: 'Witch’s shadow',
+      'pack-emilia': 'Emilia pack',
+      'pack-rem': 'Rem pack',
+      'pack-ram': 'Ram pack',
+      'pack-beatrice': 'Beatrice pack',
+      'pack-echidna': 'Echidna pack',
+      'pack-satella': 'Satella pack',
+      'pack-puck': 'Puck pack',
+      'pack-subaru': 'Subaru pack'
+    },
+    label: 'Day look',
+    section: 'customize',
+    group: 'Day and night',
+    help: 'The look from morning until evening.'
+  },
+  'look.nightLook': {
+    kind: 'enum',
+    default: 'moonlit',
+    options: [
+      'moonlit',
+      'green-room',
+      'match-the-music',
+      'neon',
+      'crimson',
+      'cosy',
+      'minimal',
+      'witch',
+      'pack-emilia',
+      'pack-rem',
+      'pack-ram',
+      'pack-beatrice',
+      'pack-echidna',
+      'pack-satella',
+      'pack-puck',
+      'pack-subaru'
+    ],
+    labels: {
+      moonlit: 'Moonlit',
+      'green-room': 'Green room',
+      'match-the-music': 'Match the music',
+      neon: 'Neon Rem',
+      crimson: 'Return by Death',
+      cosy: 'Candlelight',
+      minimal: 'Minimal',
+      witch: 'Witch’s shadow',
+      'pack-emilia': 'Emilia pack',
+      'pack-rem': 'Rem pack',
+      'pack-ram': 'Ram pack',
+      'pack-beatrice': 'Beatrice pack',
+      'pack-echidna': 'Echidna pack',
+      'pack-satella': 'Satella pack',
+      'pack-puck': 'Puck pack',
+      'pack-subaru': 'Subaru pack'
+    },
+    label: 'Night look',
+    section: 'customize',
+    group: 'Day and night',
+    help: 'The look from evening until morning.'
+  },
+  'look.dayStarts': {
+    kind: 'enum',
+    default: '7',
+    options: ['5', '6', '7', '8', '9'],
+    labels: { '5': '5 am', '6': '6 am', '7': '7 am', '8': '8 am', '9': '9 am' },
+    label: 'Day starts',
+    section: 'customize',
+    group: 'Day and night',
+    help: 'When the day look comes on.'
+  },
+  'look.nightStarts': {
+    kind: 'enum',
+    default: '19',
+    options: ['17', '18', '19', '20', '21', '22'],
+    labels: {
+      '17': '5 pm',
+      '18': '6 pm',
+      '19': '7 pm',
+      '20': '8 pm',
+      '21': '9 pm',
+      '22': '10 pm'
+    },
+    label: 'Night starts',
+    section: 'customize',
+    group: 'Day and night',
+    help: 'When the night look comes on.'
+  },
+  'look.moon': {
+    kind: 'enum',
+    default: 'moon',
+    options: ['moon', 'crystal', 'flower', 'flame', 'star', 'custom'],
+    labels: {
+      moon: 'The moon',
+      crystal: 'A crystal',
+      flower: 'A flower',
+      flame: 'A flame',
+      star: 'A star',
+      custom: 'Your own picture'
+    },
+    label: 'Icon',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'ReSound’s mark in the sidebar, the curtains and the pill. Choose your picture below.'
+  },
+  'look.liquidGlass': {
+    kind: 'boolean',
+    default: false,
+    label: 'Liquid glass',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'Glass panels catch the light at their edges and bend what’s behind them.'
+  },
+  'look.glassSidebar': {
+    kind: 'number',
+    default: 88,
+    min: 40,
+    max: 100,
+    step: 2,
+    unit: '%',
+    slider: true,
+    label: 'Sidebar glass',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'How solid the sidebar’s glass is.'
+  },
+  'look.uiScale': {
+    kind: 'number',
+    default: 100,
+    min: 90,
+    max: 130,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Text size',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'The size of ReSound’s own screens: Settings, the sidebar and the pill.'
+  },
+  'look.cursor': {
+    kind: 'enum',
+    default: 'system',
+    options: ['system', 'dot', 'ring', 'moon'],
+    labels: {
+      system: 'Your system’s',
+      dot: 'A glowing dot',
+      ring: 'A ring',
+      moon: 'A little moon'
+    },
+    label: 'Pointer',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'The mouse pointer over ReSound and SoundCloud’s page.'
+  },
+  'look.clickSounds': {
+    kind: 'boolean',
+    default: false,
+    label: 'Click sounds',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'A soft tick when you press ReSound’s own buttons.'
+  },
+  'look.clickVolume': {
+    kind: 'number',
+    default: 40,
+    min: 5,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Click volume',
+    section: 'customize',
+    group: 'Glass, icon and sounds',
+    help: 'How loud the clicks are.'
+  },
+  'look.focusMode': {
+    kind: 'boolean',
+    default: false,
+    label: 'Focus mode',
+    section: 'customize',
+    group: 'Focus',
+    help: 'Dims everything but the player, opens the lyrics and slows the motion. Ctrl+Shift+M too.'
+  },
+  'look.exportColours': {
+    kind: 'boolean',
+    default: false,
+    label: 'Share my colour with the desktop',
+    section: 'customize',
+    group: 'Your desktop',
+    help: 'Writes your colour to ~/.config/resound/ for Hyprland, noctalia and other apps to read.'
+  },
+
+  // Sound (main/sound.ts): ReSound's own sound settings, applied through the audio engine (§21)
+  // and the system mixer (main/playback.ts).
+  'sound.levelling': {
+    kind: 'boolean',
+    default: false,
+    label: 'Loudness levelling',
+    section: 'sound',
+    group: 'Loudness',
+    help: 'Quiet and loud uploads play at about the same volume. Runs ReSound’s audio engine while it’s on.'
+  },
+  'sound.softFades': {
+    kind: 'boolean',
+    default: false,
+    label: 'Soft fades between tracks',
+    section: 'sound',
+    group: 'Loudness',
+    help: 'The sound dips and rises as one track gives way to the next, instead of cutting.'
+  },
+  'sound.eqPreset': {
+    kind: 'enum',
+    default: 'off',
+    options: ['off', 'bass', 'vocal', 'treble', 'night', 'lofi', 'acoustic', 'electronic'],
+    labels: {
+      off: 'Off',
+      bass: 'Bass boost',
+      vocal: 'Vocals',
+      treble: 'Treble boost',
+      night: 'Night (quieter highs and lows)',
+      lofi: 'Lo-fi',
+      acoustic: 'Acoustic',
+      electronic: 'Electronic'
+    },
+    label: 'Equaliser preset',
+    section: 'sound',
+    group: 'Equaliser',
+    help: 'A quick sound shape, on top of the Equaliser plugin if it’s on.'
+  },
+  'sound.perOutput': {
+    kind: 'boolean',
+    default: false,
+    label: 'Remember the preset for each output',
+    section: 'sound',
+    group: 'Equaliser',
+    help: 'Headphones and speakers each keep their own preset, switched when the output changes. Linux only.'
+  },
+  'sound.nightVolume': {
+    kind: 'boolean',
+    default: false,
+    label: 'Quieter at night',
+    section: 'sound',
+    group: 'Night volume',
+    help: 'ReSound turns itself down to the level below at night.'
+  },
+  'sound.nightLevel': {
+    kind: 'number',
+    default: 50,
+    min: 10,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Night volume',
+    section: 'sound',
+    group: 'Night volume',
+    help: 'ReSound’s volume at night.'
+  },
+  'sound.nightFrom': {
+    kind: 'enum',
+    default: '22',
+    options: ['20', '21', '22', '23', '0'],
+    labels: { '20': '8 pm', '21': '9 pm', '22': '10 pm', '23': '11 pm', '0': 'Midnight' },
+    label: 'Night starts',
+    section: 'sound',
+    group: 'Night volume',
+    help: 'When ReSound turns itself down.'
+  },
+  'sound.nightUntil': {
+    kind: 'enum',
+    default: '7',
+    options: ['5', '6', '7', '8', '9'],
+    labels: { '5': '5 am', '6': '6 am', '7': '7 am', '8': '8 am', '9': '9 am' },
+    label: 'Night ends',
+    section: 'sound',
+    group: 'Night volume',
+    help: 'When it goes back to your own volume.'
+  },
+  'sound.sleepFade': {
+    kind: 'boolean',
+    default: true,
+    label: 'Fade out before the sleep timer',
+    section: 'sound',
+    group: 'Sleep timer',
+    help: 'The last minute fades down instead of stopping dead.'
+  },
+
+  // Your listening (main/listening.ts): kept on this computer only.
+  'listening.keepHistory': {
+    kind: 'boolean',
+    default: true,
+    label: 'Keep my listening history',
+    section: 'listening',
+    group: 'Keeping track',
+    help: 'What you play is kept on this computer only, for the stats, Wrapped and achievements.'
+  },
+  'listening.achievementNotifications': {
+    kind: 'boolean',
+    default: true,
+    label: 'Tell me when I earn an achievement',
+    section: 'listening',
+    group: 'Keeping track',
+    help: 'A notification for each new badge.'
+  },
+  'listening.returnByDeath': {
+    kind: 'boolean',
+    default: true,
+    label: 'Return by Death',
+    section: 'listening',
+    group: 'Keeping track',
+    help: 'Go back the moment a track starts and see what happens.'
+  },
 
   'discord.enabled': {
     kind: 'boolean',
@@ -941,6 +1465,33 @@ export const SETTINGS = {
     label: 'Keep showing presence while paused',
     section: 'discord',
     help: 'Leaves the track on your Discord profile while it’s paused. When it’s off, it clears as soon as you pause.'
+  },
+  'discord.showProgress': {
+    kind: 'boolean',
+    default: true,
+    label: 'Show the progress bar',
+    section: 'discord',
+    help: 'How far into the track you are, under the title.'
+  },
+  'discord.buttons': {
+    kind: 'enum',
+    default: 'both',
+    options: ['both', 'track', 'none'],
+    labels: {
+      both: 'Both: the track and the app',
+      track: 'Listen on SoundCloud only',
+      none: 'No buttons'
+    },
+    label: 'Buttons on the card',
+    section: 'discord',
+    help: 'What friends can click on your profile.'
+  },
+  'discord.showLogo': {
+    kind: 'boolean',
+    default: true,
+    label: 'ReSound’s badge on the cover',
+    section: 'discord',
+    help: 'The small icon in the corner of the artwork.'
   },
 
   // Shortcuts (main/shortcuts.ts). The playback and volume keys reach SoundCloud the way the
@@ -1177,6 +1728,54 @@ export const SETTINGS = {
     section: 'shortcuts',
     group: 'Pill player',
     help: 'Switches between the full window and the floating pill.'
+  },
+  'shortcuts.pillClickThrough': {
+    kind: 'keys',
+    default: '',
+    label: 'Clicks pass through the pill, or not',
+    section: 'shortcuts',
+    group: 'Pill player',
+    help: 'The pill ignores the mouse until you press it again.'
+  },
+  'shortcuts.commandPalette': {
+    kind: 'keys',
+    default: 'CommandOrControl+K',
+    label: 'Command palette',
+    section: 'shortcuts',
+    group: 'Quick actions',
+    help: 'Jump to any page, look, setting or action by typing.'
+  },
+  'shortcuts.focusMode': {
+    kind: 'keys',
+    default: 'CommandOrControl+Shift+M',
+    label: 'Focus mode',
+    section: 'shortcuts',
+    group: 'Quick actions',
+    help: 'Dims everything but the player and opens the lyrics.'
+  },
+  'shortcuts.copyLink': {
+    kind: 'keys',
+    default: '',
+    label: 'Copy the track’s link',
+    section: 'shortcuts',
+    group: 'Quick actions',
+    help: 'Copies the playing track’s SoundCloud link.'
+  },
+  'shortcuts.copyLinkAtTime': {
+    kind: 'keys',
+    default: '',
+    label: 'Copy the link at this moment',
+    section: 'shortcuts',
+    group: 'Quick actions',
+    help: 'A link that starts the track where you are now.'
+  },
+  'shortcuts.sameVibe': {
+    kind: 'keys',
+    default: '',
+    label: 'Same vibe radio',
+    section: 'shortcuts',
+    group: 'Quick actions',
+    help: 'Opens SoundCloud’s station of tracks like the playing one.'
   },
 
   // On by default, unlike the filter-list blocker below. This one is a single request to a

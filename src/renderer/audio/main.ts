@@ -47,6 +47,12 @@ type Graph = {
   semitones: number
   preamp: GainNode
   filters: BiquadFilterNode[]
+  /** Settings → Sound → Loudness levelling, or null. */
+  compressor: DynamicsCompressorNode | null
+  /** ReSound's own volume (night volume, the sleep fade) and the soft fade's dip. */
+  trim: GainNode
+  gain: number
+  dip: number
   output: GainNode
   /** What a visualizer draws: the output, after everything. */
   tap: AnalyserNode
@@ -193,6 +199,8 @@ async function build(source: MediaStream, config: AudioConfig): Promise<Graph | 
 
   const preamp = new GainNode(context, { gain: dbToGain(config.preampDb) })
   const output = new GainNode(context, { gain: 0 })
+  const trim = new GainNode(context, { gain: config.gain })
+  trim.connect(output)
   if (shifter) input.connect(shifter).connect(preamp)
   else input.connect(preamp)
   output.connect(context.destination)
@@ -213,6 +221,10 @@ async function build(source: MediaStream, config: AudioConfig): Promise<Graph | 
     semitones: config.pitch,
     preamp,
     filters: [],
+    compressor: config.levelling ? levellingNode(context) : null,
+    trim,
+    gain: config.gain,
+    dip: config.dip,
     output,
     tap,
     left,
@@ -251,6 +263,27 @@ function shape(on: Graph, config: AudioConfig): void {
     void on.shifter.schedule({ semitones: config.pitch })
   }
 
+  if (on.gain !== config.gain || on.dip !== config.dip) {
+    const dipped = on.dip !== config.dip
+    on.gain = config.gain
+    on.dip = config.dip
+    const level = on.trim.gain
+    level.cancelScheduledValues(now)
+    if (dipped) {
+      // A soft fade: down to a whisper and back over about a second, as the new track starts.
+      level.setTargetAtTime(config.gain * 0.12, now, 0.08)
+      level.setTargetAtTime(config.gain, now + 0.35, 0.3)
+    } else {
+      level.setTargetAtTime(config.gain, now, 0.4)
+    }
+  }
+  if ((on.compressor !== null) !== config.levelling) {
+    on.compressor?.disconnect()
+    on.compressor = config.levelling ? levellingNode(on.context) : null
+    wireFilters(on, config.filters)
+    return
+  }
+
   const filters = config.filters
   const sameShape =
     on.filters.length === filters.length &&
@@ -281,9 +314,25 @@ function wireFilters(on: Graph, filters: readonly AudioFilter[]): void {
         Q: filter.q
       })
   )
+  on.compressor?.disconnect()
   let last: AudioNode = on.preamp
   for (const node of on.filters) last = last.connect(node)
-  last.connect(on.output)
+  if (on.compressor) last = last.connect(on.compressor)
+  last.connect(on.trim)
+}
+
+/**
+ * Loudness levelling: a slow, gentle compressor with make-up gain, so quiet uploads come up and
+ * loud ones come down without pumping. Its make-up never takes the peak past where it was.
+ */
+function levellingNode(context: BaseAudioContext): DynamicsCompressorNode {
+  return new DynamicsCompressorNode(context, {
+    threshold: -24,
+    knee: 18,
+    ratio: 3.5,
+    attack: 0.02,
+    release: 0.4
+  })
 }
 
 /** Bring `next` in and take `old` out, then close the old context and anything in it. */

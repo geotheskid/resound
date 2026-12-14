@@ -76,7 +76,10 @@
       {#if block.kind === 'heading'}
         <h3>{@render inline(block.parts)}</h3>
       {:else if block.kind === 'item'}
-        <p class="item">{@render inline(block.parts)}</p>
+        <p class="item" class:numbered={block.number !== undefined}>
+          {#if block.number !== undefined}<span class="number">{block.number}.</span
+            >{/if}{@render inline(block.parts)}
+        </p>
       {:else}
         <p>{@render inline(block.parts)}</p>
       {/if}
@@ -205,6 +208,22 @@
     width: 6px;
     height: 1px;
     background: currentcolor;
+  }
+
+  /* A numbered item shows its number where the dash would be. */
+  .notes .item.numbered {
+    padding-left: 30px;
+  }
+  .notes .item.numbered::before {
+    content: none;
+  }
+  .number {
+    position: absolute;
+    left: 0;
+    width: 24px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--bsc-text-secondary);
   }
 
   strong {

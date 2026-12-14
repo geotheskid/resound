@@ -190,7 +190,10 @@ describe('the audio engine', () => {
       filters: BOOST,
       preampDb: -headroomDb(BOOST),
       visual: false,
-      visualWave: false
+      visualWave: false,
+      levelling: false,
+      gain: 1,
+      dip: 0
     })
     engine.handleAudioReport({ kind: 'running' })
     expect(engine.last()?.state).toBe('running')
@@ -300,7 +303,10 @@ describe('the audio engine', () => {
       filters: [],
       preampDb: -0,
       visual: false,
-      visualWave: false
+      visualWave: false,
+      levelling: false,
+      gain: 1,
+      dip: 0
     })
     engine.setAudioPitch('pitch', 0)
     expect(view.webContents.close).toHaveBeenCalled()

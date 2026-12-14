@@ -66,6 +66,17 @@ describe('changelogEntry', () => {
     expect(text).not.toContain('Download')
   })
 
+  it('reads numbered items, keeping their numbers', () => {
+    const md = '## 1.0.0\n\n### New\n\n1. **One** thing\n2. Another,\n   on two lines.\n'
+    const entry = changelogEntry(md, '1.0.0', REPO)
+    expect(entry?.blocks.map((b) => [b.kind, b.number])).toEqual([
+      ['heading', undefined],
+      ['item', 1],
+      ['item', 2]
+    ])
+    expect(entry?.blocks[2]?.parts.map((p) => p.text).join('')).toBe('Another, on two lines.')
+  })
+
   it('is null for a version the changelog does not have', () => {
     expect(changelogEntry(CHANGELOG, '9.9.9', REPO)).toBeNull()
   })

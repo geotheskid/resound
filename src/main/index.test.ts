@@ -40,7 +40,9 @@ vi.mock('electron', async () => {
     components: { whenReady: () => Promise.resolve() },
     ipcMain: { on: mocks.ipcOn, handle: mocks.ipcHandle },
     dialog: { showErrorBox: vi.fn() },
-    nativeTheme: {}
+    nativeTheme: {},
+    clipboard: { writeText: vi.fn(), readText: () => '', writeImage: vi.fn() },
+    powerMonitor: { isOnBatteryPower: () => false, on: vi.fn() }
   }
 })
 // Only the user agent is faked. The language rules are pure and run for real.
@@ -85,6 +87,7 @@ vi.mock('./audio', () => ({
   handleVisualFrame: mocks.handleVisualFrame,
   onVisualFrame: vi.fn(),
   onAudioStatusChange: vi.fn(),
+  setAudioMood: vi.fn(),
   // The audio engine's view is the one object it names; nothing else may report.
   isAudioView: (contents: unknown) => contents === mocks.audioView
 }))
@@ -94,19 +97,50 @@ vi.mock('./visualizer', () => ({
   onVisualizerChange: vi.fn(),
   setVisualViewLook: mocks.setVisualViewLook
 }))
+// 0.11.0's modules: your listening, the sound settings and the desktop's files stay out of tests.
+vi.mock('./listening', () => ({
+  applyListening: vi.fn(),
+  flushListening: vi.fn(),
+  getListeningData: () => ({
+    plays: [],
+    ratings: {},
+    notes: {},
+    folders: [],
+    pins: [],
+    hidden: [],
+    earned: {},
+    deaths: 0
+  }),
+  getListeningView: () => null,
+  noteReturnByDeath: vi.fn(),
+  onAchievement: vi.fn(),
+  onListeningChange: vi.fn(),
+  startListening: vi.fn()
+}))
+vi.mock('./sound', () => ({
+  applySound: vi.fn(),
+  soundSleepChanged: vi.fn(),
+  startSound: vi.fn(),
+  stopSound: vi.fn()
+}))
+vi.mock('./custom-icon', () => ({ chooseCustomIcon: vi.fn(), customIconDataUrl: () => '' }))
+vi.mock('./desktop-colours', () => ({ writeDesktopColours: vi.fn() }))
+vi.mock('./autostart', () => ({ setStartAtLogin: vi.fn() }))
+vi.mock('./dnd', () => ({ doNotDisturb: () => Promise.resolve(false) }))
 vi.mock('./lyrics', () => ({
   getLyricsState: () => ({ state: 'idle' }),
   noticeNowPlaying: vi.fn(),
   nudgeLyrics: vi.fn(),
   onLyricsChange: vi.fn(),
-  retryLyrics: vi.fn()
+  retryLyrics: vi.fn(),
+  setLyricsWanted: vi.fn()
 }))
 vi.mock('./background', () => ({
   choosePicture: vi.fn(),
   pictureDataUri: () => '',
   pictureThumbnail: () => null
 }))
-vi.mock('./tray', () => ({ createTray: mocks.createTray }))
+vi.mock('./tray', () => ({ createTray: mocks.createTray, refreshTray: vi.fn() }))
 vi.mock('./pill', () => ({
   showPill: vi.fn(),
   hidePill: vi.fn(),
@@ -115,7 +149,9 @@ vi.mock('./pill', () => ({
   pillVisible: () => false,
   pillWindow: () => null,
   setPillSize: vi.fn(),
-  setPillIdleHidden: vi.fn()
+  setPillIdleHidden: vi.fn(),
+  setPillHover: vi.fn(),
+  setPillPlacement: vi.fn()
 }))
 // "Match the artwork" fetches the cover through the page's session: nothing to fetch here.
 vi.mock('./artwork-accent', () => ({

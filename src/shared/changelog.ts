@@ -11,7 +11,12 @@
 /** A run of text: plain, bold, code, or a link. */
 export type Inline = { text: string; strong?: true; code?: true; href?: string }
 
-export type ChangelogBlock = { kind: 'heading' | 'paragraph' | 'item'; parts: Inline[] }
+/** `number` is set on a numbered item (`12. …`), which is drawn with its number. */
+export type ChangelogBlock = {
+  kind: 'heading' | 'paragraph' | 'item'
+  parts: Inline[]
+  number?: number
+}
 
 export type ChangelogEntry = { heading: string; blocks: ChangelogBlock[] }
 
@@ -31,10 +36,16 @@ export function changelogEntry(
   const body = lines.slice(start + 1, after === -1 ? undefined : after)
 
   const blocks: ChangelogBlock[] = []
-  let current: { kind: ChangelogBlock['kind']; text: string } | null = null
+  let current: { kind: ChangelogBlock['kind']; text: string; number?: number } | null = null
   const finish = (): void => {
-    if (current)
-      blocks.push({ kind: current.kind, parts: inlineParts(current.text, repository) })
+    if (current) {
+      const block: ChangelogBlock = {
+        kind: current.kind,
+        parts: inlineParts(current.text, repository)
+      }
+      if (current.number !== undefined) block.number = current.number
+      blocks.push(block)
+    }
     current = null
   }
 
@@ -48,6 +59,14 @@ export function changelogEntry(
     } else if (line.startsWith('- ')) {
       finish()
       current = { kind: 'item', text: line.slice(2).trim() }
+    } else if (/^\d{1,3}\. /.test(line)) {
+      finish()
+      const dot = line.indexOf('. ')
+      current = {
+        kind: 'item',
+        text: line.slice(dot + 2).trim(),
+        number: Number(line.slice(0, dot))
+      }
     } else if (current) {
       current.text += ` ${line.trim()}`
     } else {

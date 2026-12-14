@@ -25,6 +25,11 @@ type Controls = {
   /** The sleep timer's setting, and a way to change it. */
   sleep: () => string
   setSleep: (choice: string) => void
+  /** Whether clicks pass through the pill, and a way to change it: the pill itself cannot. */
+  clickThrough?: () => boolean
+  setClickThrough?: (on: boolean) => void
+  /** The command palette and Your listening, from the tray. */
+  palette?: () => void
 }
 
 const SLEEP_ITEMS: [string, string][] = [
@@ -64,6 +69,21 @@ function buildMenu(showWindow: () => void, controls: Controls): Menu {
       }))
     },
     { type: 'separator' },
+    ...(controls.setClickThrough && controls.clickThrough
+      ? [
+          {
+            label: 'Clicks pass through the pill',
+            type: 'checkbox' as const,
+            checked: controls.clickThrough(),
+            click: () => {
+              controls.setClickThrough?.(!controls.clickThrough?.())
+              refreshTray()
+            }
+          }
+        ]
+      : []),
+    ...(controls.palette ? [{ label: 'Command palette…', click: controls.palette }] : []),
+    { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ])
 }
@@ -85,7 +105,15 @@ function trayIconPath(): string {
   return join(import.meta.dirname, '../../resources', name)
 }
 
+let rebuild: (() => void) | null = null
+
+/** Build the menu again: a checkbox it shows changed somewhere else. */
+export function refreshTray(): void {
+  rebuild?.()
+}
+
 export function createTray(showWindow: () => void, controls: Controls): void {
+  rebuild = () => tray?.setContextMenu(buildMenu(showWindow, controls))
   tray = new Tray(trayIconPath())
   tray.setToolTip('#1 Skids ReSound')
   tray.setContextMenu(buildMenu(showWindow, controls))

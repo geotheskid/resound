@@ -2,6 +2,108 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.11.0
+
+The "rival Spotify" update: 60 new features. Your listening gets stats and a Wrapped. There is a
+command palette, a new Sound section, character packs, live wallpapers, pill skins, a hover card
+on the pill and smarter pill placement on Hyprland. Everything you play stays on this computer.
+
+### Your listening (new section in Settings)
+
+1. **Wrapped**: how long you listened, plays, artists and tracks, over the last 30 days, this
+   year or all time.
+2. **Top artists and top tracks**, five of each, with covers.
+3. **The last seven days** as a bar chart.
+4. **When you listen**: a 24-hour chart of your busiest hours.
+5. **You often skip**: tracks you've left early at least twice.
+6. **Save Wrapped as a picture**, a 1080×1350 card to share.
+7. **History**: the last 200 tracks you heard, with when, and which you skipped.
+8. **Star ratings**, one to five, on any track you've played.
+9. **Notes** on tracks, just for you.
+10. **Folders**: your own folders of tracks, with a cover mosaic, "Add what's playing" and
+    remove buttons.
+11. **13 achievements** (Night owl, Early bird, Explorer, Marathon, Loyal fan, On repeat, Streak,
+    a thousand plays and more), with a notification when you earn one.
+12. **Pinned pages and recent artists** in the sidebar: pin the page you're on, from Your
+    listening or the palette, and the artists you heard last sit below as round faces.
+13. **Hide an artist**: their tracks are left out of SoundCloud's lists while you browse, and
+    you can bring them back.
+14. **Clear history**, after asking first. "Keep my listening history" turns it off entirely.
+
+### Command palette
+
+15. **Ctrl+K** opens a palette over the window: type a page, an action, a look or a Settings
+    section and press Enter. Arrow keys move, Escape closes.
+16. Anything else you type searches SoundCloud.
+17. It's also in the tray menu.
+
+### Sound (new section in Settings)
+
+18. **Loudness levelling**: quiet and loud uploads play at about the same volume.
+19. **Soft fades between tracks**: the sound dips and rises instead of cutting.
+20. **Equaliser presets**: Bass, Vocal, Treble, Night, Lo-fi, Acoustic and Electronic.
+21. **A preset for each output** (Linux): headphones and speakers keep their own preset.
+22. **Quieter at night**: ReSound turns itself down between the hours you choose.
+23. **Sleep timer fade**: the last minute fades out instead of stopping dead.
+
+### Character packs and looks
+
+24. **Eight character packs**: Emilia, Rem, Ram, Beatrice, Echidna, Satella, Puck and Subaru.
+    Each sets the colour, curtains, icon, wallpaper and pill at once.
+25. **Curtain patterns**: velvet, ice, flames, stars, roses or clockwork.
+26. **Live wallpapers behind the page**: particles, rain, petals, snow, stars, fireflies or
+    leaves.
+27. **Seasonal wallpaper**: snow in winter, petals in spring, fireflies in summer, leaves in
+    autumn.
+28. **Day and night looks**: one look by day, another by night, switched at the hours you pick.
+29. **Your icon**: moon, crystal, flower, flame or star, in the sidebar, the curtains and the pill.
+30. **Your own icon**: pick any picture.
+31. **Liquid glass**: a shine on the sidebar, palette and play bar.
+32. **Sidebar glass strength**, from clear to solid.
+33. **Text size**, 90 to 130%, for Settings and the palette.
+34. **Pointers**: a dot, a ring or a moon in your colour.
+35. **Click sounds**, soft taps on our buttons, with their own volume.
+36. **Typewriter titles** that type themselves out on the pill.
+37. **Focus mode** (Ctrl+Shift+M): dims everything on the page but the music.
+38. **Share a look**: copy it as text, paste one, or save and load it as a file.
+39. **Desktop colours**: your colours written to `~/.config/resound/` as JSON, CSS, Lua and a
+    Hyprland config, for your bar or theme to use.
+
+### Pill player
+
+40. **A hover card**: point at the pill and a card rises with the cover, recently played and a
+    search box.
+41. **Copy card**: a 1200×630 picture of what's playing, to paste anywhere.
+42. **Skins**: capsule, vinyl, cassette, walkman or crystal.
+43. **Tiny dot** size: a 76px dot that opens into the pill when you point at it.
+44. **Lyrics in the pill**: the current line in place of the artist.
+45. **Mood light**: the pill's glow pulses with the music.
+46. **Sleep timer ring** around the cover.
+47. **Gestures**: swipe sideways on the pill to skip.
+48. **Clicks pass through**: the pill floats over your work without catching clicks (tray, menu
+    or a shortcut).
+49. **Return by Death**: go back right as a track starts, and the screen flashes crimson.
+
+### Pill placement (Hyprland)
+
+50. **Snap to edges**: let go near an edge or corner and it settles there.
+51. **Remember where it was**, between launches.
+52. **Open on the screen under the mouse**.
+53. **Hide on workspaces** you name, such as a game's.
+
+### Shortcuts and quick actions
+
+54. **Copy link**, and **copy link at this moment** (with the time in it).
+55. **Same vibe**: opens SoundCloud's tracks like the one playing.
+56. New shortcuts for the palette, focus mode, the pill's click-through, copy link and same vibe.
+
+### Desktop
+
+57. **Start at login** (AppImage).
+58. **Quiet in Do Not Disturb**: no track notifications while noctalia's Do Not Disturb is on.
+59. **Battery saver**: on battery, motion, wallpapers and glows pause by themselves.
+60. **Discord**: show or hide the progress bar, the buttons and the ReSound logo.
+
 ## 0.10.0
 
 The customization and animation update: a new **Customize** section in Settings, with 43 new

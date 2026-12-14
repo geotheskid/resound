@@ -221,6 +221,15 @@ export type AudioConfig = {
    * left and right channels too (`VisualFrame.wave`). Only with `visual`.
    */
   readonly visualWave: boolean
+  /** Settings → Sound → Loudness levelling: a gentle compressor at the end of the chain. */
+  readonly levelling: boolean
+  /**
+   * ReSound's own volume in the engine, 0 to 1: night volume and the sleep timer's fade. Glided
+   * to, never jumped.
+   */
+  readonly gain: number
+  /** Changes once per track while soft fades are on: the sound dips and comes back up. */
+  readonly dip: number
 }
 
 /** What the audio view tells main. Its renderer is ours, but it is checked like any message. */

@@ -5,6 +5,9 @@
   import { routeForPath } from '@shared/sidebar'
   import type { Settings } from '@shared/settings-schema'
   import { DENSITY_ITEM, motionMs } from '@shared/look'
+  import type { ListeningView } from '@shared/listening'
+  import { markPath } from '@shared/look-extras'
+  import { tickOnPress } from '../lib/clicks'
 
   /*
    * Our navigation rail: a pill of dark glass at the window's left edge. Every entry is a page
@@ -76,6 +79,12 @@
   const sliding = $derived((values?.['look.sidebarIndicator'] ?? true) && motion !== 'off')
   const press = $derived((values?.['look.pressFeedback'] ?? true) && motion !== 'off')
   const equaliser = $derived(values?.['look.equaliser'] ?? 'bars')
+  // 0.11.0: pinned pages and the artists you heard last, from Your listening.
+  let listening = $state<ListeningView | null>(null)
+  let customIcon = $state('')
+  const moon = $derived(values?.['look.moon'] ?? 'moon')
+  const pins = $derived(listening?.pins ?? [])
+  const artists = $derived((listening?.stats.recentArtists ?? []).slice(0, wide ? 5 : 4))
 
   // The sliding highlight: it sits behind the current page's entry and glides to the next one.
   let scroller = $state<HTMLElement | null>(null)
@@ -93,6 +102,20 @@
   })
 
   onMount(() => {
+    const offTick = tickOnPress()
+    const loadListening = (): void => {
+      void window.bsc.getListening().then((v) => {
+        if (v) listening = v
+      })
+    }
+    const offListening = window.bsc.onListeningChanged(() => {
+      loadListening()
+    })
+    loadListening()
+    const offIcon = window.bsc.onCustomIconChanged((icon) => {
+      customIcon = icon
+    })
+    void window.bsc.getCustomIcon().then((icon) => (customIcon = icon))
     const offSettings = window.bsc.onSettingsChanged((s) => {
       values = s
     })
@@ -109,6 +132,9 @@
     }
     window.addEventListener('resize', onResize)
     return () => {
+      offTick()
+      offListening()
+      offIcon()
       offSettings()
       offNav()
       offNow()
@@ -143,22 +169,31 @@
   style:--gap={`${gap}px`}
   style:--ms={`${motionMs(260, { motion, speed })}ms`}
   data-bsc-sidebar
+  data-rs-glass
   aria-label="Pages"
 >
   {#if brand}<div class="brand" data-bsc-sidebar-brand>
-      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
-        <defs>
-          <mask id="moon">
-            <rect width="48" height="48" fill="#fff" />
-            <circle cx="25" cy="13" r="9" fill="#000" />
-          </mask>
-        </defs>
-        <circle cx="19" cy="18" r="10" class="moon" mask="url(#moon)" />
-        <rect x="10" y="31" width="4" height="9" rx="2" class="bar" />
-        <rect x="17" y="27" width="4" height="13" rx="2" class="bar" />
-        <rect x="24" y="30" width="4" height="10" rx="2" class="bar" />
-        <rect x="31" y="25" width="4" height="15" rx="2" class="bar" />
-      </svg>
+      {#if moon === 'custom' && customIcon}
+        <img class="mark picture" src={customIcon} alt="" />
+      {:else if moon !== 'moon'}
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"
+          ><path d={markPath(moon)} class="moon" /></svg
+        >
+      {:else}
+        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+          <defs>
+            <mask id="moon">
+              <rect width="48" height="48" fill="#fff" />
+              <circle cx="25" cy="13" r="9" fill="#000" />
+            </mask>
+          </defs>
+          <circle cx="19" cy="18" r="10" class="moon" mask="url(#moon)" />
+          <rect x="10" y="31" width="4" height="9" rx="2" class="bar" />
+          <rect x="17" y="27" width="4" height="13" rx="2" class="bar" />
+          <rect x="24" y="30" width="4" height="10" rx="2" class="bar" />
+          <rect x="31" y="25" width="4" height="15" rx="2" class="bar" />
+        </svg>
+      {/if}
       {#if wide}
         <div class="name">
           <span class="rank">#1 Skids</span>
@@ -180,6 +215,43 @@
     {#each DISCOVER as item (item.id)}{@render entry(item)}{/each}
     {#if wide && headings}<p class="group">Your library</p>{:else}<hr />{/if}
     {#each LIBRARY as item (item.id)}{@render entry(item)}{/each}
+    {#if pins.length > 0}
+      {#if wide && headings}<p class="group">Pinned</p>{:else}<hr />{/if}
+      {#each pins as pin (pin.url)}
+        <button
+          class="item"
+          title={pin.title}
+          aria-label={pin.title}
+          data-bsc-sidebar-pin
+          onclick={() => window.bsc.openPage(pin.url)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M9 4h6l-1 5 4 3v2H6v-2l4-3zM12 14v6" /></svg
+          >
+          {#if wide}<span>{pin.title}</span>{/if}
+        </button>
+      {/each}
+    {/if}
+    {#if artists.length > 0}
+      {#if wide && headings}<p class="group">Recently played artists</p>{:else}<hr />{/if}
+      <div class="artists" class:column={!wide}>
+        {#each artists as artist (artist.slug)}
+          <button
+            class="artist"
+            title={artist.name}
+            aria-label={`Open ${artist.name}`}
+            data-bsc-sidebar-artist
+            onclick={() => window.bsc.openPage(`https://soundcloud.com/${artist.slug}`)}
+          >
+            {#if artist.artwork}<img
+                src={artist.artwork}
+                alt=""
+                draggable="false"
+              />{:else}<span class="initial">{artist.name.slice(0, 1)}</span>{/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="tools">
@@ -294,7 +366,7 @@
     border-radius: 32px;
     background:
       linear-gradient(160deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 0%) 45%),
-      color-mix(in srgb, var(--bsc-bg-primary) 88%, transparent);
+      color-mix(in srgb, var(--bsc-bg-primary) var(--rs-sidebar-glass, 88%), transparent);
     border: 1px solid var(--bsc-border);
     box-shadow:
       0 14px 40px rgb(0 0 0 / 50%),
@@ -661,5 +733,56 @@
       animation: none;
       height: 70%;
     }
+  }
+  /* Recently played artists: round faces in a row, or a column on the narrow rail. */
+  .artists {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 6px 8px;
+  }
+  .artists.column {
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 0 8px;
+  }
+  .artist {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--bsc-accent) 25%, transparent);
+    box-shadow: 0 0 0 2px transparent;
+    transition:
+      box-shadow 160ms,
+      transform 160ms;
+    cursor: pointer;
+  }
+  .artist:hover {
+    box-shadow: 0 0 0 2px var(--bsc-accent);
+    transform: scale(1.08);
+  }
+  .artist:focus-visible {
+    outline: 2px solid var(--bsc-focus);
+    outline-offset: 2px;
+  }
+  .artist img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .initial {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--bsc-text-primary);
+  }
+  .mark.picture {
+    border-radius: 50%;
+    object-fit: cover;
   }
 </style>

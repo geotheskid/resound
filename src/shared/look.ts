@@ -1,3 +1,10 @@
+import {
+  effectiveWallpaper,
+  LIQUID_GLASS_CSS,
+  LIQUID_GLASS_PAGE_CSS,
+  pointerCss,
+  wallpaperCss
+} from './look-extras'
 import type { Settings } from './settings-schema'
 
 /**
@@ -39,6 +46,19 @@ export type Look = {
   pressFeedback: boolean
   playingPulse: boolean
   equaliser: Settings['look.equaliser']
+  // 0.11.0
+  wallpaper: Settings['look.wallpaper']
+  seasonal: boolean
+  curtainPattern: Settings['look.curtainPattern']
+  typewriter: boolean
+  moon: Settings['look.moon']
+  liquidGlass: boolean
+  glassSidebar: number
+  uiScale: number
+  cursor: Settings['look.cursor']
+  clickSounds: boolean
+  clickVolume: number
+  focusMode: boolean
 }
 
 export function readLook(s: Settings): Look {
@@ -71,7 +91,19 @@ export function readLook(s: Settings): Look {
     sidebarIndicator: s['look.sidebarIndicator'],
     pressFeedback: s['look.pressFeedback'],
     playingPulse: s['look.playingPulse'],
-    equaliser: s['look.equaliser']
+    equaliser: s['look.equaliser'],
+    wallpaper: s['look.wallpaper'],
+    seasonal: s['look.seasonal'],
+    curtainPattern: s['look.curtainPattern'],
+    typewriter: s['look.typewriter'],
+    moon: s['look.moon'],
+    liquidGlass: s['look.liquidGlass'],
+    glassSidebar: clamp(s['look.glassSidebar'], 40, 100),
+    uiScale: clamp(s['look.uiScale'], 90, 130),
+    cursor: s['look.cursor'],
+    clickSounds: s['look.clickSounds'],
+    clickVolume: clamp(s['look.clickVolume'], 5, 100),
+    focusMode: s['look.focusMode']
   }
 }
 
@@ -314,14 +346,49 @@ html body .l-fluid-fixed > .l-main {
 }
 
 /**
+ * The 0.11.0 additions to SoundCloud's page sheet: the animated wallpaper, liquid glass on the
+ * play bar, the pointer and focus mode. `accent` is `#rrggbb`, `month` 0 to 11.
+ */
+export function lookExtrasPageCss(look: Look, accent: string, month: number): string {
+  const css: string[] = []
+  const wallpaper = effectiveWallpaper(look.wallpaper, look.seasonal, month)
+  css.push(wallpaperCss(wallpaper, look.speed, look.motion === 'off'))
+  if (look.liquidGlass) css.push(LIQUID_GLASS_PAGE_CSS)
+  css.push(pointerCss(look.cursor, accent))
+  if (look.focusMode) {
+    // Everything but the player bar steps back; pointing at the page brings it forward again.
+    css.push(`#content, .l-container {
+  opacity: 0.32;
+  filter: saturate(0.5) blur(0.5px);
+  transition: opacity ${motionMs(600, look)}ms ease, filter ${motionMs(600, look)}ms ease;
+}
+#content:hover, .l-container:hover {
+  opacity: 1;
+  filter: none;
+}`)
+  }
+  return css.filter(Boolean).join('\n')
+}
+
+/**
  * Tokens for our own views, after the theme's chrome sheet. `--bsc-font` is the one every view
  * already draws its text with.
  */
-export function lookChromeCss(look: Look): string {
-  const vars = [`--rs-title-weight: ${look.boldTitles ? 750 : 600}`]
+export function lookChromeCss(look: Look, accent = ''): string {
+  const vars = [
+    `--rs-title-weight: ${look.boldTitles ? 750 : 600}`,
+    `--rs-ui-scale: ${look.uiScale / 100}`,
+    `--rs-sidebar-glass: ${look.glassSidebar}%`,
+    `--rs-click-volume: ${look.clickSounds ? (look.clickVolume / 100).toFixed(2) : 0}`,
+    `--rs-typewriter: ${look.typewriter ? 1 : 0}`
+  ]
   const stack = FONT_STACKS[look.font]
   if (stack) vars.push(`--bsc-font: ${stack}`)
-  return `:root {\n  ${vars.join(';\n  ')};\n}\n`
+  const extra = [
+    look.liquidGlass ? LIQUID_GLASS_CSS : '',
+    accent ? pointerCss(look.cursor, accent) : ''
+  ]
+  return [`:root {\n  ${vars.join(';\n  ')};\n}\n`, ...extra].filter(Boolean).join('\n')
 }
 
 /**

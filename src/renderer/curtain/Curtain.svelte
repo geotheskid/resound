@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte'
   import type { Settings } from '@shared/settings-schema'
   import { motionMs } from '@shared/look'
+  import { markPath } from '@shared/look-extras'
 
   /*
    * What plays over the whole window as it folds into the pill, hides, or comes back: stage
@@ -18,6 +19,10 @@
   let animate = $state(true)
   let timer: ReturnType<typeof setTimeout> | null = null
   let root = $state<HTMLElement | null>(null)
+  let dying = $state(false)
+  let customIcon = $state('')
+  const pattern = $derived(values?.['look.curtainPattern'] ?? 'velvet')
+  const moon = $derived(values?.['look.moon'] ?? 'moon')
 
   const style = $derived(values?.['look.curtain'] ?? 'curtains')
   const look = $derived({
@@ -42,8 +47,24 @@
     })
     void window.bsc.getSettings().then((s) => (values = s))
     void window.bsc.getArtworkColour().then((c) => (artworkColour = c))
+    const offIcon = window.bsc.onCustomIconChanged((icon) => {
+      customIcon = icon
+    })
+    void window.bsc.getCustomIcon().then((icon) => (customIcon = icon))
     const offCurtain = window.bsc.onCurtain((mode) => {
       if (timer) clearTimeout(timer)
+      if (mode === 'death') {
+        // Return by Death: a crimson flash over everything, and back.
+        dying = false
+        requestAnimationFrame(() => {
+          dying = true
+          timer = setTimeout(() => {
+            dying = false
+            window.bsc.curtainDone()
+          }, 1300)
+        })
+        return
+      }
       if (mode === 'cover') {
         // Closed at once, with no movement: the window is about to appear behind them.
         animate = false
@@ -82,13 +103,14 @@
       offSettings()
       offColour()
       offCurtain()
+      offIcon()
     }
   })
 </script>
 
 <div
   bind:this={root}
-  class="curtains {style}"
+  class="curtains {style} pattern-{pattern}"
   class:animate={animate && moveMs > 0}
   class:shut
   style:--tint={tint}
@@ -106,19 +128,18 @@
     <div class="sheet"></div>
   {/if}
   {#if values?.['look.curtainMark'] ?? true}
-    <svg class="mark" viewBox="0 0 48 48">
-      <mask id="m"
-        ><rect width="48" height="48" fill="#fff" /><circle
-          cx="27"
-          cy="18"
-          r="9"
-          fill="#000"
-        /></mask
-      >
-      <circle cx="21" cy="23" r="11" mask="url(#m)" />
-    </svg>
+    {#if moon === 'custom' && customIcon}
+      <img class="mark picture" src={customIcon} alt="" />
+    {:else}
+      <svg class="mark" viewBox="0 0 24 24"><path d={markPath(moon)} /></svg>
+    {/if}
   {/if}
 </div>
+{#if dying}
+  <div class="death" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d={markPath('moon')} /></svg>
+  </div>
+{/if}
 
 <style>
   :global(html),
@@ -291,5 +312,132 @@
   }
   .none .mark {
     display: none;
+  }
+  .mark.picture {
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  /* ── What the curtains are made of (Customize → Curtain pattern) ────────────────────────── */
+  .pattern-ice .half,
+  .pattern-ice .sheet,
+  .pattern-ice .slat {
+    background:
+      repeating-linear-gradient(
+        60deg,
+        rgb(255 255 255 / 0%) 0 18px,
+        rgb(220 240 255 / 9%) 18px 20px
+      ),
+      repeating-linear-gradient(
+        -60deg,
+        rgb(255 255 255 / 0%) 0 18px,
+        rgb(220 240 255 / 9%) 18px 20px
+      ),
+      linear-gradient(180deg, color-mix(in srgb, var(--tint) 30%, #142236), #050a14);
+  }
+  .pattern-flames .half,
+  .pattern-flames .sheet,
+  .pattern-flames .slat {
+    background:
+      radial-gradient(40px 90px at 20% 100%, rgb(255 120 40 / 45%), transparent 70%),
+      radial-gradient(50px 120px at 60% 100%, rgb(255 60 80 / 40%), transparent 70%),
+      radial-gradient(36px 80px at 85% 100%, rgb(255 170 60 / 40%), transparent 70%),
+      linear-gradient(0deg, color-mix(in srgb, var(--tint) 35%, #2a0608), #050205 70%);
+    background-size:
+      160px 100%,
+      200px 100%,
+      140px 100%,
+      100% 100%;
+  }
+  .pattern-stars .half,
+  .pattern-stars .sheet,
+  .pattern-stars .slat {
+    background:
+      radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px),
+      radial-gradient(circle at 70% 60%, rgb(255 255 255 / 80%) 0 1px, transparent 2px),
+      radial-gradient(
+        circle at 45% 85%,
+        color-mix(in srgb, var(--tint) 80%, #fff) 0 1.5px,
+        transparent 2.5px
+      ),
+      linear-gradient(180deg, color-mix(in srgb, var(--tint) 22%, #0a0820), #030208);
+    background-size:
+      90px 90px,
+      130px 130px,
+      170px 170px,
+      100% 100%;
+  }
+  /* Roses: drawn, a big bloom and a bud per tile with their leaves; the second layer is the
+     same tile half-offset, so no row of roses lines up. */
+  .pattern-roses .half,
+  .pattern-roses .sheet,
+  .pattern-roses .slat {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E %3Cg transform='translate(30 34)'%3E %3Cpath d='M-4 10 C-16 14 -22 22 -20 26 C-12 26 -6 20 -4 10z' fill='%233f7a52' opacity='.55'/%3E %3Cpath d='M6 10 C16 16 24 16 26 12 C20 6 12 6 6 10z' fill='%233f7a52' opacity='.5'/%3E %3Ccircle r='13' fill='%23c22f58' opacity='.75'/%3E %3Cpath d='M-12 -2 A12 12 0 0 1 8 -10 A9 9 0 0 1 10 6 A8 8 0 0 1 -6 9 A6 6 0 0 1 -6 -2 A4.5 4.5 0 0 1 3 -2 A3 3 0 0 1 0 3' fill='none' stroke='%23ff8fb0' stroke-width='1.6' stroke-linecap='round' opacity='.9'/%3E %3C/g%3E %3Cg transform='translate(76 78) scale(.62)'%3E %3Ccircle r='13' fill='%23d63a66' opacity='.6'/%3E %3Cpath d='M-12 -2 A12 12 0 0 1 8 -10 A9 9 0 0 1 10 6 A8 8 0 0 1 -6 9 A6 6 0 0 1 -6 -2 A4.5 4.5 0 0 1 3 -2 A3 3 0 0 1 0 3' fill='none' stroke='%23ffa3c0' stroke-width='2' stroke-linecap='round' opacity='.85'/%3E %3C/g%3E %3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E %3Cg transform='translate(30 34)'%3E %3Cpath d='M-4 10 C-16 14 -22 22 -20 26 C-12 26 -6 20 -4 10z' fill='%233f7a52' opacity='.55'/%3E %3Cpath d='M6 10 C16 16 24 16 26 12 C20 6 12 6 6 10z' fill='%233f7a52' opacity='.5'/%3E %3Ccircle r='13' fill='%23c22f58' opacity='.75'/%3E %3Cpath d='M-12 -2 A12 12 0 0 1 8 -10 A9 9 0 0 1 10 6 A8 8 0 0 1 -6 9 A6 6 0 0 1 -6 -2 A4.5 4.5 0 0 1 3 -2 A3 3 0 0 1 0 3' fill='none' stroke='%23ff8fb0' stroke-width='1.6' stroke-linecap='round' opacity='.9'/%3E %3C/g%3E %3Cg transform='translate(76 78) scale(.62)'%3E %3Ccircle r='13' fill='%23d63a66' opacity='.6'/%3E %3Cpath d='M-12 -2 A12 12 0 0 1 8 -10 A9 9 0 0 1 10 6 A8 8 0 0 1 -6 9 A6 6 0 0 1 -6 -2 A4.5 4.5 0 0 1 3 -2 A3 3 0 0 1 0 3' fill='none' stroke='%23ffa3c0' stroke-width='2' stroke-linecap='round' opacity='.85'/%3E %3C/g%3E %3C/svg%3E"),
+      linear-gradient(180deg, color-mix(in srgb, var(--tint) 25%, #2a0716), #07020a);
+    background-size:
+      96px 96px,
+      132px 132px,
+      100% 100%;
+    background-position:
+      0 0,
+      48px 60px,
+      0 0;
+  }
+  .pattern-clockwork .half,
+  .pattern-clockwork .sheet,
+  .pattern-clockwork .slat {
+    background:
+      repeating-radial-gradient(
+        circle at 50% 50%,
+        rgb(255 210 120 / 0%) 0 14px,
+        rgb(255 210 120 / 16%) 14px 16px
+      ),
+      linear-gradient(180deg, color-mix(in srgb, var(--tint) 25%, #1e1406), #060403);
+    background-size:
+      110px 110px,
+      100% 100%;
+  }
+
+  /* Return by Death. */
+  .death {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle, rgb(150 0 20 / 92%), rgb(20 0 4 / 98%));
+    animation: death 1.25s ease-in-out forwards;
+  }
+  .death svg {
+    width: 90px;
+    height: 90px;
+    fill: #ff3348;
+    filter: drop-shadow(0 0 24px #ff3348);
+    animation: death-mark 1.25s ease-out forwards;
+  }
+  @keyframes death {
+    0% {
+      opacity: 0;
+    }
+    18%,
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes death-mark {
+    from {
+      transform: scale(1.6) rotate(-20deg);
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    to {
+      transform: scale(0.8) rotate(0);
+    }
   }
 </style>

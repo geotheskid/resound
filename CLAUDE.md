@@ -256,7 +256,21 @@ ReSound's own views (2026-12-14), all placed by `layout()`:
 | `curtain`     | `renderer/curtain` | Always, hidden; shown on top for the curtains (`playCurtain`, `coverWithCurtain`)                                                                            |
 | `page`        | (a rectangle)      | Where SoundCloud's page panel sits (`frameGap` frame, `pageRadius` corners, from Customize); every view over the page is placed against it, never the window |
 
+| `palette` | `renderer/palette` | Made on first Ctrl+K, then kept and hidden (`togglePalette`, `openPalette`, `closePalette`); covers the whole window, a scrim and a box |
+
 The pill player is a window of its own (`main/pill.ts`, `renderer/pill`), not on the `Shell`.
+**0.11.0's modules**: `main/listening.ts` (`<userData>/listening.json`: plays, stars, notes,
+folders, pins, hidden artists, achievements; pure half `shared/listening.ts`), `main/sound.ts`
+(levelling, soft fades, equaliser presets, per-output presets via `pactl`, night volume, sleep
+fade; pure half `shared/sound.ts`; the engine's `compressor`/`trim`/`dip` in `renderer/audio`),
+`main/hyprland.ts` (`hyprctl` and the event socket; pure half `shared/hyprland.ts`; the pill moves
+by Lua dispatch, and **Hyprland resizes a floating window about its centre once the client has
+drawn the size**, so `applySize` waits for the new size before moving), `main/custom-icon.ts`,
+`main/desktop-colours.ts`, `main/autostart.ts` (XDG entry, packaged only), `main/dnd.ts`
+(noctalia's Do Not Disturb). Pure: `shared/palette.ts` (the palette's commands, `linkAtTime`,
+`sameVibeUrl`), `shared/look-extras.ts` (wallpapers, pointers, liquid glass, marks),
+`shared/look-share.ts`, `shared/battery.ts` (`batterySaved`). The extras are wired at the end of
+`index.ts` (`startExtras`, `applyExtras`, `registerExtrasIpc`, `runPaletteCommand`).
 **Settings → Customize** (0.10.0) is `look.*` and `pill.*` in the schema: `shared/look.ts` turns
 them into SoundCloud's page sheet (`lookPageCss`, after the capsule sheet), our views' tokens
 (`lookChromeCss`) and the frame view's colour (`frameCss`); `setContentAppearance`'s `frame`
@@ -349,68 +363,76 @@ type-only imports are fine.
 `window.bsc` (type `ChromeApi`, implemented in `src/preload/chrome.ts`) exists only in our own
 views:
 
-| Method                                                      | Kind           | Main accepts it from (sender check)                                                                                           |
-| ----------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `platform`                                                  | value          | —                                                                                                                             |
-| `minimize`, `maximizeToggle`, `close`                       | send           | `fromChrome` = header, embedded                                                                                               |
-| `back`, `forward`, `reload`, `stop`                         | send           | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud")                      |
-| `toggleSettings`, `toggleMenuBar`                           | send           | `fromChrome`                                                                                                                  |
-| `closeSettings`                                             | send           | the settings view only                                                                                                        |
-| `getSettings`, `setSetting`, `listThemes`                   | invoke         | `fromSettingsUi` = header, embedded, settings, onboarding                                                                     |
-| `copyTheme`, `openThemesFolder`, `openThemeFile`            | invoke/send    | `fromSettingsUi`; none takes a path                                                                                           |
-| `getBackgroundPicture`, `chooseBackgroundPicture`           | invoke         | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                                          |
-| `getThemePictures`, `onThemePicturesChanged`                | invoke/sub     | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)                              |
-| `onThemesChanged`                                           | subscribe      | pushed to the settings view when the themes folder changes                                                                    |
-| `contextMenuAction`, `goToUrl`, `closeContextMenu`          | send/invoke    | the context-menu view only                                                                                                    |
-| `getNowPlaying`                                             | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                        |
-| `onNavState`                                                | subscribe      | pushed to header                                                                                                              |
-| `onWindowState`                                             | subscribe      | pushed to header, embedded                                                                                                    |
-| `onSettingsChanged`                                         | subscribe      | pushed to header, settings, onboarding, sidebar, curtain, pill (`broadcastSettings`)                                          |
-| `setSettings`                                               | invoke         | `fromSettingsUi`; several settings at once (a Customize look), unknown keys dropped                                           |
-| `pillVolume`, `pillCustomize`                               | invoke/send    | the pill only; volume through `changeVolume` (§23)                                                                            |
-| `getArtworkColour`, `onArtworkColour`                       | invoke/sub     | `fromOurViews`; pushed to the pill, curtain and sidebar when the cover's colour changes                                       |
-| `onSettingsOpenSection`                                     | subscribe      | pushed to the settings view: open on a section (the pill's "Customize…")                                                      |
-| `onPageTheme`                                               | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                                          |
-| `onContextMenu`                                             | subscribe      | pushed to the context-menu view                                                                                               |
-| `onNowPlaying`                                              | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                                       |
-| `toggleLyrics`                                              | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeLyrics`, `retryLyrics`, `nudgeLyrics`                 | send           | the lyrics view only; a nudge must be exactly ±0.5                                                                            |
-| `getLyrics`                                                 | invoke         | the lyrics view or the showcase                                                                                               |
-| `onLyrics`                                                  | subscribe      | pushed to the lyrics view and the showcase (`onLyricsChange`)                                                                 |
-| `onLyricsShown`                                             | subscribe      | pushed to the player view: whether the pane is open                                                                           |
-| `openShowcase`                                              | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeShowcase`                                             | send           | the showcase view only                                                                                                        |
-| `showcasePlayback`, `showcaseVolume`, `getShowcaseControls` | send/invoke    | the showcase view only; through `main/playback.ts` (§19, §23)                                                                 |
-| `onAudioConfig`, `reportAudio`                              | subscribe/send | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                                         |
-| `reportVisualFrame`                                         | send           | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                                         |
-| `onVisualFrame`                                             | subscribe      | to the showcase, the strip, the view of its own and the backdrop while drawn, ~60 a second; channels for MilkDrop             |
-| `getVisualizer`, `onVisualizer`                             | invoke/sub     | the showcase, the strip, the view or the backdrop (`fromShowcase`, `fromVisualStrip`, `fromVisualView`, `fromVisualBackdrop`) |
-| `onVisualBackdropStep`                                      | subscribe      | pushed to the backdrop: step MilkDrop's preset ±1, from its shortcuts or the right-click menu                                 |
-| `toggleVisualView`                                          | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeVisualView`                                           | send           | the view of its own only                                                                                                      |
-| `reportVisualViewLook`                                      | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
-| `onVisualViewState`                                         | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
-| `pageStatusAction`                                          | send           | the status view only; re-checked against `shell.pageStatus`                                                                   |
-| `onPageStatus`                                              | subscribe      | pushed to the status view (on its load and on every change)                                                                   |
-| `listPlugins`, `setPluginEnabled`, `setPluginSetting`       | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
-| `pluginAction`, `openPluginsFolder`                         | send           | `fromSettingsUi`                                                                                                              |
-| `onPluginsChanged`                                          | subscribe      | pushed to the settings view and the welcome while open (`broadcastPlugins`)                                                   |
-| `getSafeMode`                                               | invoke         | `fromSettingsUi`; `true` when started with `--safe-mode`                                                                      |
-| `getSettingsAtLaunch`                                       | invoke         | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                                                  |
-| `restartApp`                                                | send           | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                                       |
-| `importBrowserSession`                                      | invoke         | the settings view, or the welcome's sign-in step; main shows the file dialog                                                  |
-| `finishOnboarding`                                          | send           | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                                          |
-| `openOnboarding`                                            | send           | the settings view only ("Show the welcome again" in About)                                                                    |
-| `getGlassStatus`                                            | invoke         | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                                                |
-| `getShortcutStatus`, `onShortcutStatus`                     | invoke/sub     | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                                     |
-| `recordingShortcut`                                         | send           | the settings view only; no shortcut answers while it records (§23)                                                            |
-| (no method) `CH.focusArrived`                               | pushed         | to the view F6 moved focus into; the chrome preload itself puts focus on a control                                            |
-| `getWidevineSkipped`                                        | invoke         | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                                            |
-| `resetSettings`, `clearSiteData`                            | invoke         | the settings view only (`fromSettingsView`); each answers whether it worked                                                   |
-| `getPresenceStatus`, `retryPresence`                        | invoke/send    | `fromSettingsUi`                                                                                                              |
-| `onPresenceStatus`                                          | subscribe      | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                                      |
-| `getUpdateStatus`, `updateAction`                           | invoke/send    | `fromSettingsUi`; the action must pass `isUpdateAction`                                                                       |
-| `onUpdateStatus`                                            | subscribe      | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                                        |
+| Method                                                               | Kind            | Main accepts it from (sender check)                                                                                           |
+| -------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `platform`                                                           | value           | —                                                                                                                             |
+| `minimize`, `maximizeToggle`, `close`                                | send            | `fromChrome` = header, embedded                                                                                               |
+| `back`, `forward`, `reload`, `stop`                                  | send            | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud")                      |
+| `toggleSettings`, `toggleMenuBar`                                    | send            | `fromChrome`                                                                                                                  |
+| `closeSettings`                                                      | send            | the settings view only                                                                                                        |
+| `getSettings`, `setSetting`, `listThemes`                            | invoke          | `fromSettingsUi` = header, embedded, settings, onboarding                                                                     |
+| `copyTheme`, `openThemesFolder`, `openThemeFile`                     | invoke/send     | `fromSettingsUi`; none takes a path                                                                                           |
+| `getBackgroundPicture`, `chooseBackgroundPicture`                    | invoke          | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                                          |
+| `getThemePictures`, `onThemePicturesChanged`                         | invoke/sub      | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)                              |
+| `onThemesChanged`                                                    | subscribe       | pushed to the settings view when the themes folder changes                                                                    |
+| `contextMenuAction`, `goToUrl`, `closeContextMenu`                   | send/invoke     | the context-menu view only                                                                                                    |
+| `getNowPlaying`                                                      | invoke          | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                        |
+| `onNavState`                                                         | subscribe       | pushed to header                                                                                                              |
+| `onWindowState`                                                      | subscribe       | pushed to header, embedded                                                                                                    |
+| `onSettingsChanged`                                                  | subscribe       | pushed to header, settings, onboarding, sidebar, curtain, pill (`broadcastSettings`)                                          |
+| `setSettings`                                                        | invoke          | `fromSettingsUi`; several settings at once (a Customize look), unknown keys dropped                                           |
+| `pillVolume`, `pillCustomize`                                        | invoke/send     | the pill only; volume through `changeVolume` (§23)                                                                            |
+| `getArtworkColour`, `onArtworkColour`                                | invoke/sub      | `fromOurViews`; pushed to the pill, curtain and sidebar when the cover's colour changes                                       |
+| `onSettingsOpenSection`                                              | subscribe       | pushed to the settings view: open on a section (the pill's "Customize…")                                                      |
+| `pillHover`, `pillSearch`                                            | send            | the pill only: the pointer over it and its card (main resizes), a search from the card                                        |
+| `onPillClickThrough`, `onPillLevel`, `onPillMakeCard`, `onPillDeath` | subscribe       | pushed to the pill: click-through, mood-light level (~30 a second), make a now-playing card, the Return by Death flash        |
+| `shareImage`                                                         | invoke          | our views: a PNG `data:` URL copied or saved through main's dialog                                                            |
+| `getListening`, `onListeningChanged`, `listeningAction`              | invoke/sub/send | `fromOurViews`; actions shaped by `readListeningAction`, the action list in shared/listening.ts                               |
+| `openPage`                                                           | send            | our views: a soundcloud.com URL, loaded in the page                                                                           |
+| `paletteRun`, `paletteClose`, `onPaletteOpened`                      | send/sub        | the palette only; commands checked by `readPaletteRun`                                                                        |
+| `chooseCustomIcon`, `getCustomIcon`, `onCustomIconChanged`           | send/invoke/sub | choose: `fromSettingsUi` (main shows the dialog); the icon is pushed to sidebar, curtain and pill                             |
+| `lookShare`                                                          | invoke          | `fromSettingsUi`: copy, paste, save or load a look (`exportLook`/`importLook`)                                                |
+| `onPageTheme`                                                        | subscribe       | pushed to embedded, player, the Visualizer strip (and on their load)                                                          |
+| `onContextMenu`                                                      | subscribe       | pushed to the context-menu view                                                                                               |
+| `onNowPlaying`                                                       | subscribe       | pushed to all nine of our views (`broadcastNowPlaying`)                                                                       |
+| `toggleLyrics`                                                       | send            | `fromChrome`, or the player-bar view                                                                                          |
+| `closeLyrics`, `retryLyrics`, `nudgeLyrics`                          | send            | the lyrics view only; a nudge must be exactly ±0.5                                                                            |
+| `getLyrics`                                                          | invoke          | the lyrics view or the showcase                                                                                               |
+| `onLyrics`                                                           | subscribe       | pushed to the lyrics view and the showcase (`onLyricsChange`)                                                                 |
+| `onLyricsShown`                                                      | subscribe       | pushed to the player view: whether the pane is open                                                                           |
+| `openShowcase`                                                       | send            | `fromChrome`, or the player-bar view                                                                                          |
+| `closeShowcase`                                                      | send            | the showcase view only                                                                                                        |
+| `showcasePlayback`, `showcaseVolume`, `getShowcaseControls`          | send/invoke     | the showcase view only; through `main/playback.ts` (§19, §23)                                                                 |
+| `onAudioConfig`, `reportAudio`                                       | subscribe/send  | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                                         |
+| `reportVisualFrame`                                                  | send            | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                                         |
+| `onVisualFrame`                                                      | subscribe       | to the showcase, the strip, the view of its own and the backdrop while drawn, ~60 a second; channels for MilkDrop             |
+| `getVisualizer`, `onVisualizer`                                      | invoke/sub      | the showcase, the strip, the view or the backdrop (`fromShowcase`, `fromVisualStrip`, `fromVisualView`, `fromVisualBackdrop`) |
+| `onVisualBackdropStep`                                               | subscribe       | pushed to the backdrop: step MilkDrop's preset ±1, from its shortcuts or the right-click menu                                 |
+| `toggleVisualView`                                                   | send            | `fromChrome`, or the player-bar view                                                                                          |
+| `closeVisualView`                                                    | send            | the view of its own only                                                                                                      |
+| `reportVisualViewLook`                                               | send            | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
+| `onVisualViewState`                                                  | subscribe       | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
+| `pageStatusAction`                                                   | send            | the status view only; re-checked against `shell.pageStatus`                                                                   |
+| `onPageStatus`                                                       | subscribe       | pushed to the status view (on its load and on every change)                                                                   |
+| `listPlugins`, `setPluginEnabled`, `setPluginSetting`                | invoke          | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
+| `pluginAction`, `openPluginsFolder`                                  | send            | `fromSettingsUi`                                                                                                              |
+| `onPluginsChanged`                                                   | subscribe       | pushed to the settings view and the welcome while open (`broadcastPlugins`)                                                   |
+| `getSafeMode`                                                        | invoke          | `fromSettingsUi`; `true` when started with `--safe-mode`                                                                      |
+| `getSettingsAtLaunch`                                                | invoke          | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                                                  |
+| `restartApp`                                                         | send            | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                                       |
+| `importBrowserSession`                                               | invoke          | the settings view, or the welcome's sign-in step; main shows the file dialog                                                  |
+| `finishOnboarding`                                                   | send            | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                                          |
+| `openOnboarding`                                                     | send            | the settings view only ("Show the welcome again" in About)                                                                    |
+| `getGlassStatus`                                                     | invoke          | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                                                |
+| `getShortcutStatus`, `onShortcutStatus`                              | invoke/sub      | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                                     |
+| `recordingShortcut`                                                  | send            | the settings view only; no shortcut answers while it records (§23)                                                            |
+| (no method) `CH.focusArrived`                                        | pushed          | to the view F6 moved focus into; the chrome preload itself puts focus on a control                                            |
+| `getWidevineSkipped`                                                 | invoke          | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                                            |
+| `resetSettings`, `clearSiteData`                                     | invoke          | the settings view only (`fromSettingsView`); each answers whether it worked                                                   |
+| `getPresenceStatus`, `retryPresence`                                 | invoke/send     | `fromSettingsUi`                                                                                                              |
+| `onPresenceStatus`                                                   | subscribe       | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                                      |
+| `getUpdateStatus`, `updateAction`                                    | invoke/send     | `fromSettingsUi`; the action must pass `isUpdateAction`                                                                       |
+| `onUpdateStatus`                                                     | subscribe       | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                                        |
 
 Every `on…` returns an unsubscribe function. A new view that needs one of the gated methods must
 be added to that sender check, and to the matching broadcast list if it needs pushes.

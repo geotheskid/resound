@@ -21,6 +21,8 @@
   import Themes from './Themes.svelte'
   import Background from './Background.svelte'
   import LookPresets from './LookPresets.svelte'
+  import LookShare from './LookShare.svelte'
+  import Listening from './Listening.svelte'
   import Reset from './Reset.svelte'
   import BrowserSession from './BrowserSession.svelte'
   import Switch from './Switch.svelte'
@@ -77,6 +79,10 @@
     // Sparkles: make it yours.
     customize:
       'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
+    // A speaker.
+    sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
+    // Bars rising: your listening.
+    listening: 'M5 20V12M10 20V6M15 20v-9M20 20V4',
     // A card speaking: presence.
     discord:
       'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9h8M8 12h5',
@@ -883,7 +889,8 @@
             <!-- The card Discord shows your friends, filled with what is playing now. -->
             {#if active === 'discord'}<DiscordCard {values} />{/if}
             <!-- One-click looks first, then every Customize setting under them. -->
-            {#if active === 'customize'}<LookPresets {values} />{/if}
+            {#if active === 'customize'}<LookPresets {values} /><LookShare />{/if}
+            {#if active === 'listening'}<Listening />{/if}
             {@render sectionRows(active)}
             {#if active === 'advanced'}
               <h2 class="group">Your sign-in and data</h2>
@@ -1150,6 +1157,8 @@
   /* One column you can read: a control never ends up a screen away from its name. */
   .column {
     max-width: 720px;
+    /* Customize → Text size (0.11.0). */
+    zoom: var(--rs-ui-scale, 1);
   }
 
   .row {

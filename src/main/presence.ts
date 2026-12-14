@@ -133,7 +133,12 @@ export function setPresenceOptions(next: { enabled: boolean } & PresenceOptions)
     onNowPlayingChange(update)
   }
 
-  options = { showWhenPaused: next.showWhenPaused }
+  options = {
+    showWhenPaused: next.showWhenPaused,
+    ...(next.showProgress !== undefined ? { showProgress: next.showProgress } : {}),
+    ...(next.buttons !== undefined ? { buttons: next.buttons } : {}),
+    ...(next.showLogo !== undefined ? { showLogo: next.showLogo } : {})
+  }
   if (next.enabled !== enabled) {
     enabled = next.enabled
     if (enabled) connect()

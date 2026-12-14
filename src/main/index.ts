@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   app,
@@ -8,7 +8,9 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
-  Notification
+  Notification,
+  clipboard,
+  powerMonitor
 } from 'electron'
 import type { WebContentsView } from 'electron'
 import {
@@ -50,7 +52,9 @@ import {
   coverWithCurtain,
   playCurtain,
   clearCurtain,
-  setPageZoom
+  setPageZoom,
+  togglePalette,
+  closePalette
 } from './window'
 import {
   showPill,
@@ -60,10 +64,34 @@ import {
   pillVisible,
   pillWindow,
   setPillSize,
-  setPillIdleHidden
+  setPillIdleHidden,
+  setPillHover,
+  setPillPlacement
 } from './pill'
 import { artworkAccent, noteArtwork } from './artwork-accent'
-import { frameCss, lookChromeCss, lookPageCss, readLook } from '@shared/look'
+import { frameCss, lookChromeCss, lookExtrasPageCss, lookPageCss, readLook } from '@shared/look'
+import {
+  applyListening,
+  flushListening,
+  getListeningData,
+  getListeningView,
+  noteReturnByDeath,
+  onAchievement,
+  onListeningChange,
+  startListening
+} from './listening'
+import { hiddenArtistsCss, readListeningAction } from '@shared/listening'
+import { applySound, soundSleepChanged, startSound, stopSound } from './sound'
+import { moodLevel } from '@shared/sound'
+import { linkAtTime, PAGE_URLS, readPaletteRun, sameVibeUrl, searchUrl } from '@shared/palette'
+import { LOOK_PRESETS, presetValues } from '@shared/look-presets'
+import { lookForHour } from '@shared/look-extras'
+import { chooseCustomIcon, customIconDataUrl } from './custom-icon'
+import { exportLook, importLook } from '@shared/look-share'
+import { writeDesktopColours } from './desktop-colours'
+import { setStartAtLogin } from './autostart'
+import { doNotDisturb } from './dnd'
+import { batterySaved } from '@shared/battery'
 import { recordOnboardingFinished, shouldOnboard } from './onboarding'
 import {
   attachAudioEngine,
@@ -73,6 +101,7 @@ import {
   isAudioView,
   onAudioStatusChange,
   onVisualFrame,
+  setAudioMood,
   startAudioEngine
 } from './audio'
 import {
@@ -89,7 +118,8 @@ import {
   noticeNowPlaying,
   nudgeLyrics,
   onLyricsChange,
-  retryLyrics
+  retryLyrics,
+  setLyricsWanted
 } from './lyrics'
 import { choosePicture, pictureDataUri, pictureThumbnail } from './background'
 import { setChromeTheme } from './chrome-theme'
@@ -113,7 +143,7 @@ import {
   isPageStatusAction
 } from '@shared/page-status'
 import type { PageStatus } from '@shared/page-status'
-import { createTray } from './tray'
+import { createTray, refreshTray } from './tray'
 import { sidebarUrl } from '@shared/sidebar'
 import { setSleepTimer, startSleepTimer } from './sleep-timer'
 import {
@@ -541,8 +571,10 @@ if (!app.requestSingleInstanceLock()) {
         done: () => {
           settings.set('general.sleepTimer', 'off')
           broadcastSettings(settings.getAll())
+          soundSleepChanged()
         }
       })
+      startExtras()
       // And it is never kept for the next launch: a countdown from last night is not one anybody
       // means to keep.
       app.on('before-quit', () => {
@@ -550,6 +582,16 @@ if (!app.requestSingleInstanceLock()) {
           settings.set('general.sleepTimer', 'off')
       })
       createTray(showFront, {
+        clickThrough: () => settings.get('pill.clickThrough'),
+        setClickThrough: (on) => {
+          settings.set('pill.clickThrough', on)
+          applyLiveSettings()
+          broadcastSettings(settings.getAll())
+        },
+        palette: () => {
+          showMainWindow()
+          if (shell) togglePalette(shell)
+        },
         press: pressPlayback,
         ready: () => playbackAvailability().playback === 'ready',
         sleep: () => settings.get('general.sleepTimer'),
@@ -711,6 +753,7 @@ function showMainWindow(options: { hidden?: boolean } = {}): void {
         next.showcase,
         next.sidebar,
         next.curtain,
+        next.palette,
         next.frame
       ]) {
         if (view && !view.webContents.isDestroyed()) view.webContents.close()
@@ -806,8 +849,19 @@ function registerIpc(): void {
     pillView()?.webContents === event.sender
   ipcMain.on(CH.pillPlayback, (e, action: unknown) => {
     if (!fromPill(e)) return
+    if (action === 'previous') notePrevious()
     if (action === 'playPause' || action === 'next' || action === 'previous')
       pressPlayback(action)
+  })
+  ipcMain.on(CH.pillHover, (e, state: unknown) => {
+    if (!fromPill(e) || typeof state !== 'object' || state === null) return
+    const { hover, peek } = state as { hover?: unknown; peek?: unknown }
+    setPillHover({ hover: hover === true, peek: peek === true && settings.get('pill.peek') })
+  })
+  ipcMain.on(CH.pillSearch, (e, query: unknown) => {
+    if (!fromPill(e) || typeof query !== 'string' || !query.trim()) return
+    hidePill()
+    openSoundCloudPage(searchUrl(query))
   })
   ipcMain.handle(CH.pillVolume, (e, action: unknown) =>
     fromPill(e) && (action === 'up' || action === 'down' || action === 'mute')
@@ -864,6 +918,7 @@ function registerIpc(): void {
       {
         label: 'Size',
         submenu: [
+          radio('pill.size', 'dot', 'Tiny dot'),
           radio('pill.size', 'compact', 'Compact'),
           radio('pill.size', 'regular', 'Regular'),
           radio('pill.size', 'large', 'Large')
@@ -887,6 +942,26 @@ function registerIpc(): void {
         ]
       },
       {
+        label: 'Skin',
+        submenu: (
+          [
+            ['capsule', 'Capsule'],
+            ['vinyl', 'Vinyl record'],
+            ['cassette', 'Cassette tape'],
+            ['walkman', 'Walkman'],
+            ['crystal', 'Crystal']
+          ] as const
+        ).map(([value, label]) => ({
+          label,
+          type: 'radio' as const,
+          checked: settings.get('pill.skin') === value,
+          click: () => {
+            settings.set('pill.skin', value)
+            broadcastSettings(settings.getAll())
+          }
+        }))
+      },
+      {
         label: 'Spin the record',
         type: 'checkbox',
         checked: settings.get('pill.artSpin'),
@@ -896,7 +971,28 @@ function registerIpc(): void {
         }
       },
       { label: 'Customize…', click: () => openSettingsAt('customize') },
+      ...(playing
+        ? [
+            { type: 'separator' as const },
+            { label: 'Copy the track’s link', click: () => copyTrackLink(false) },
+            { label: 'Copy a now-playing card', click: () => makeCard('copy') },
+            { label: 'Save a now-playing card…', click: () => makeCard('save') },
+            { label: 'Same vibe radio', click: () => sameVibe() }
+          ]
+        : []),
       { type: 'separator' },
+      {
+        label: 'Clicks pass through the pill',
+        sublabel: 'Turn it off from the tray',
+        type: 'checkbox',
+        checked: settings.get('pill.clickThrough'),
+        click: () => {
+          settings.set('pill.clickThrough', !settings.get('pill.clickThrough'))
+          applyLiveSettings()
+          broadcastSettings(settings.getAll())
+          refreshTray()
+        }
+      },
       {
         label: 'Hide the pill',
         sublabel: 'The tray icon brings it back',
@@ -1105,9 +1201,12 @@ function registerIpc(): void {
     fromSettingsUi(e) ||
     e.sender === pillView()?.webContents ||
     e.sender === shell?.curtain?.webContents
-      ? settings.getAll()
+      ? e.sender === shell?.settings?.webContents || e.sender === shell?.onboarding?.webContents
+        ? settings.getAll()
+        : drawnSettings()
       : null
   )
+  registerExtrasIpc(fromSettingsUi, fromOurViews)
   ipcMain.handle(CH.artworkColourGet, (e) => (fromOurViews(e) ? artworkAccent() : null))
 
   // So the settings panel can say safe mode is on, rather than show settings that are not in force.
@@ -1279,7 +1378,9 @@ function registerIpc(): void {
   })
   // The showcase shows the same lyrics, so it may read them too; only the pane changes them.
   ipcMain.handle(CH.lyricsGet, (e) =>
-    fromLyrics(e) || fromShowcase(e) ? getLyricsState() : null
+    fromLyrics(e) || fromShowcase(e) || e.sender === pillView()?.webContents
+      ? getLyricsState()
+      : null
   )
   ipcMain.on(CH.lyricsRetry, (e) => {
     if (fromLyrics(e)) retryLyrics()
@@ -1289,7 +1390,7 @@ function registerIpc(): void {
     if (fromLyrics(e) && (seconds === 0.5 || seconds === -0.5)) nudgeLyrics(seconds)
   })
   onLyricsChange((state) => {
-    for (const view of [shell?.lyrics, shell?.showcase]) {
+    for (const view of [shell?.lyrics, shell?.showcase, pillView()]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.lyricsChanged, state)
     }
@@ -1623,18 +1724,14 @@ function broadcastPresenceStatus(status: PresenceStatus): void {
 
 /** Tell every one of our own renderers about a settings change. */
 function broadcastSettings(next: Settings): void {
-  if (!shell) return
-  for (const view of [
-    shell.header,
-    shell.settings,
-    shell.onboarding,
-    shell.sidebar,
-    shell.curtain,
-    pillView()
-  ]) {
-    if (view && !view.webContents.isDestroyed()) {
-      view.webContents.send(CH.settingsChanged, next)
-    }
+  const drawn = batterySaved(next, onBattery)
+  for (const view of [shell?.header, shell?.settings, shell?.onboarding]) {
+    if (view && !view.webContents.isDestroyed()) view.webContents.send(CH.settingsChanged, next)
+  }
+  // The views that only draw get the settings as drawn: on battery, with the saver's changes.
+  for (const view of [shell?.sidebar, shell?.curtain, pillView()]) {
+    if (view && !view.webContents.isDestroyed())
+      view.webContents.send(CH.settingsChanged, drawn)
   }
 }
 
@@ -1721,7 +1818,7 @@ function applyChromeTheme(): void {
     [
       theme ? chromeCssFor(theme.sections, kind) : '',
       capsule,
-      lookChromeCss(readLook(settings.getAll())),
+      lookChromeCss(readLook(drawnSettings()), accentHex()),
       glass && kind === 'header' ? glassHeaderCss() : ''
     ]
       .filter(Boolean)
@@ -1772,8 +1869,12 @@ function applyLiveSettings(): void {
   // window check below.
   setPresenceOptions({
     enabled: settings.get('discord.enabled'),
-    showWhenPaused: settings.get('discord.showWhenPaused')
+    showWhenPaused: settings.get('discord.showWhenPaused'),
+    showProgress: settings.get('discord.showProgress'),
+    buttons: settings.get('discord.buttons'),
+    showLogo: settings.get('discord.showLogo')
   })
+  applyExtras()
   // App-wide too. Before the updater starts this only records the choice.
   setAutoUpdate(settings.get('general.checkForUpdates'))
   // The shortcuts belong to the app as well: the ones that work from other apps outlive the window.
@@ -1786,7 +1887,7 @@ function applyLiveSettings(): void {
     applyChromeTheme()
     return
   }
-  const look = readLook(settings.getAll())
+  const look = readLook(drawnSettings())
   // Smaller than the setting where the window cannot hold SoundCloud's page (window.ts).
   setPageZoom(shell, settings.get('appearance.zoomFactor') / 100)
   nativeTheme.themeSource = settings.get('appearance.colorScheme')
@@ -1801,7 +1902,13 @@ function applyLiveSettings(): void {
     fullWidth: settings.get('appearance.fullWidthLayout'),
     theme: selectedTheme(),
     capsule: isCapsuleTheme(selectedTheme()) ? capsuleCss(capsuleOptions()) : '',
-    look: isCapsuleTheme(selectedTheme()) ? lookPageCss(look) : '',
+    look: [
+      isCapsuleTheme(selectedTheme()) ? lookPageCss(look) : '',
+      lookExtrasPageCss(look, accentHex(), new Date().getMonth()),
+      hiddenArtistsCss(getListeningData().hidden)
+    ]
+      .filter(Boolean)
+      .join('\n'),
     frame: {
       gap: look.frameGap,
       radius: look.pageRadius,
@@ -1913,7 +2020,6 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
   return {
     'shortcuts.playPause': playback('playPause'),
     'shortcuts.nextTrack': playback('next'),
-    'shortcuts.previousTrack': playback('previous'),
     'shortcuts.volumeUp': volume('up'),
     'shortcuts.volumeDown': volume('down'),
     'shortcuts.mute': volume('mute'),
@@ -1941,6 +2047,31 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
       if (!shell || !from || shell.showcase || from === shell.settings?.webContents)
         return false
       toggleSettings(shell)
+      return true
+    },
+    'shortcuts.commandPalette': () => {
+      if (!shell) return false
+      if (!shell.window.isVisible()) showMainWindow()
+      togglePalette(shell)
+      return true
+    },
+    'shortcuts.focusMode': () => {
+      toggleFocusMode()
+      return true
+    },
+    'shortcuts.copyLink': () => copyTrackLink(false),
+    'shortcuts.copyLinkAtTime': () => copyTrackLink(true),
+    'shortcuts.sameVibe': () => sameVibe(),
+    'shortcuts.pillClickThrough': () => {
+      settings.set('pill.clickThrough', !settings.get('pill.clickThrough'))
+      applyLiveSettings()
+      broadcastSettings(settings.getAll())
+      refreshTray()
+      return true
+    },
+    'shortcuts.previousTrack': () => {
+      notePrevious()
+      pressPlayback('previous')
       return true
     },
     // Search settings is Settings' own: it hears its key itself.
@@ -1979,6 +2110,12 @@ function noteTrackForNotification(nowPlaying: NowPlaying | null): void {
   if (first || !nowPlaying.playing || !settings.get('general.trackNotifications')) return
   if (!Notification.isSupported()) return
   if (shell && shell.window.isVisible() && shell.window.isFocused()) return
+  void quietNow().then((quiet) => {
+    if (!quiet) showTrackNotification(nowPlaying)
+  })
+}
+
+function showTrackNotification(nowPlaying: NowPlaying): void {
   const artwork = nowPlaying.artwork
   const notify = (icon?: Electron.NativeImage): void => {
     new Notification({
@@ -2045,5 +2182,428 @@ function backgroundOptions(): BackgroundOptions | null {
     source,
     blur: settings.get('appearance.backgroundBlur'),
     strength: settings.get('appearance.backgroundStrength')
+  }
+}
+
+// ── 0.11.0: your listening, the palette, sound, sharing and the desktop ─────────────────────────
+
+/** Whether the computer runs on battery now (General → Save battery when unplugged). */
+let onBattery = false
+
+/** The settings as our views and the page draw them: on battery, with the saver's changes. */
+function drawnSettings(): Settings {
+  return batterySaved(settings.getAll(), onBattery)
+}
+
+/** The accent as `#rrggbb`, for the pointer and the desktop's colours. */
+function accentHex(): string {
+  return capsuleColours(capsuleOptions()).accent
+}
+
+/** No notifications while noctalia's Do Not Disturb is on (General → Quiet during DND). */
+function quietNow(): Promise<boolean> {
+  return settings.get('general.quietInDnd') ? doNotDisturb() : Promise.resolve(false)
+}
+
+/** The page SoundCloud shows now, for "Pin this page". */
+function currentPage(): { url: string; title: string } | null {
+  const content = shell?.content.webContents
+  if (!content || content.isDestroyed()) return null
+  const url = content.getURL()
+  if (!isSoundCloudUrl(url)) return null
+  const title = content
+    .getTitle()
+    .replace(/\s*\|\s*Listen online for free on SoundCloud\s*$/i, '')
+  return { url: url.split('?')[0]?.split('#')[0] ?? url, title: title.slice(0, 120) || url }
+}
+
+/** A soundcloud.com page in the window: a page load, never a click in SoundCloud's page (§7). */
+function openSoundCloudPage(url: string): void {
+  if (!isSoundCloudUrl(url)) return
+  showMainWindow()
+  const content = shell?.content.webContents
+  if (content && !content.isDestroyed()) void content.loadURL(url).catch(() => undefined)
+}
+
+function copyTrackLink(atTime: boolean): boolean {
+  const playing = getNowPlaying()
+  if (!playing?.url) return false
+  clipboard.writeText(atTime ? linkAtTime(playing.url, playing.elapsed) : playing.url)
+  return true
+}
+
+function sameVibe(): boolean {
+  const playing = getNowPlaying()
+  const url = playing?.url ? sameVibeUrl(playing.url) : null
+  if (!url) return false
+  hidePill()
+  openSoundCloudPage(url)
+  return true
+}
+
+/** Ask the pill to draw the now-playing card; it sends the picture back with `shareImage`. */
+function makeCard(how: 'copy' | 'save'): void {
+  const view = pillView()
+  if (!view || view.webContents.isDestroyed()) {
+    showPillNow()
+    setTimeout(() => {
+      const made = pillView()
+      if (made && !made.webContents.isDestroyed()) made.webContents.send(CH.pillMakeCard, how)
+    }, 1500)
+    return
+  }
+  view.webContents.send(CH.pillMakeCard, how)
+}
+
+/** Focus mode: everything but the player steps back, the lyrics open, the motion slows. */
+function toggleFocusMode(): void {
+  const on = !settings.get('look.focusMode')
+  settings.set('look.focusMode', on)
+  applyLiveSettings()
+  broadcastSettings(settings.getAll())
+  if (!shell) return
+  if (on && !shell.lyrics) toggleLyrics(shell)
+  if (!on && shell.lyrics) closeLyrics(shell)
+}
+
+/**
+ * Return by Death: going back in the first seconds of a track. A crimson curtain falls and lifts,
+ * the pill flashes, and the death is counted (its achievement).
+ */
+function notePrevious(): void {
+  if (!settings.get('listening.returnByDeath')) return
+  const playing = getNowPlaying()
+  if (!playing?.playing || playing.elapsed > 3) return
+  noteReturnByDeath()
+  const view = pillView()
+  if (pillVisible() && view && !view.webContents.isDestroyed())
+    view.webContents.send(CH.pillDeath)
+  if (shell?.window.isVisible()) void playCurtain(shell, 'death')
+}
+
+function broadcastListening(): void {
+  for (const view of [shell?.settings, shell?.sidebar, pillView()]) {
+    if (view && !view.webContents.isDestroyed()) view.webContents.send(CH.listeningChanged)
+  }
+}
+
+function broadcastCustomIcon(): void {
+  const icon = customIconDataUrl()
+  for (const view of [shell?.settings, shell?.sidebar, shell?.curtain, pillView()]) {
+    if (view && !view.webContents.isDestroyed())
+      view.webContents.send(CH.customIconChanged, icon)
+  }
+}
+
+/** Write several settings, as a look does, and apply them. */
+function writeSettings(values: Partial<Record<SettingKey, unknown>>): void {
+  for (const [key, value] of Object.entries(values)) {
+    if (isSettingKey(key)) settings.set(key, value)
+  }
+  applyLiveSettings()
+  broadcastSettings(settings.getAll())
+}
+
+/** The look the day and night switch last put on, so it changes only at the hour's turn. */
+let dayNightApplied = ''
+function checkDayNight(): void {
+  if (!settings.get('look.dayNight')) {
+    dayNightApplied = ''
+    return
+  }
+  const want = lookForHour(
+    new Date().getHours(),
+    Number(settings.get('look.dayStarts')),
+    Number(settings.get('look.nightStarts')),
+    settings.get('look.dayLook'),
+    settings.get('look.nightLook')
+  )
+  if (want === dayNightApplied) return
+  const preset = LOOK_PRESETS.find((p) => p.id === want)
+  dayNightApplied = want
+  if (preset) writeSettings(presetValues(preset))
+}
+
+let lastMonth = new Date().getMonth()
+let lastHour = new Date().getHours()
+let moodSentAt = 0
+let lastIconKind = ''
+
+/** Once, at startup. */
+function startExtras(): void {
+  startListening(currentPage, () => settings.get('listening.keepHistory'))
+  let hiddenShown = JSON.stringify(getListeningData().hidden)
+  onListeningChange(() => {
+    broadcastListening()
+    // Hiding an artist changes SoundCloud's page sheet.
+    const hidden = JSON.stringify(getListeningData().hidden)
+    if (hidden !== hiddenShown) {
+      hiddenShown = hidden
+      applyLiveSettings()
+    }
+  })
+  onAchievement((achievement) => {
+    if (!settings.get('listening.achievementNotifications') || !Notification.isSupported())
+      return
+    void quietNow().then((quiet) => {
+      if (quiet) return
+      new Notification({
+        title: `Achievement: ${achievement.name}`,
+        body: achievement.description,
+        silent: true
+      }).show()
+    })
+  })
+  startSound({
+    setPreset: (preset) => {
+      settings.set('sound.eqPreset', preset)
+      applyLiveSettings()
+      broadcastSettings(settings.getAll())
+    }
+  })
+  onBattery = powerMonitor.isOnBatteryPower()
+  const powerChanged = (): void => {
+    const now = powerMonitor.isOnBatteryPower()
+    if (now === onBattery) return
+    onBattery = now
+    applyLiveSettings()
+    broadcastSettings(settings.getAll())
+  }
+  powerMonitor.on('on-battery', powerChanged)
+  powerMonitor.on('on-ac', powerChanged)
+  // The mood light: the beat's level to the pill, about 30 times a second while it is on.
+  onVisualFrame((frame) => {
+    if (!settings.get('pill.moodLight')) return
+    const now = Date.now()
+    if (now - moodSentAt < 33) return
+    moodSentAt = now
+    const view = pillView()
+    if (view && pillVisible() && !view.webContents.isDestroyed())
+      view.webContents.send(CH.pillLevel, moodLevel(frame.bands))
+  })
+  // The seasons and the day and night looks change on the hour: looked at once a minute.
+  const everyMinute = (): void => {
+    const date = new Date()
+    if (date.getHours() !== lastHour || date.getMonth() !== lastMonth) {
+      lastHour = date.getHours()
+      const monthChanged = date.getMonth() !== lastMonth
+      lastMonth = date.getMonth()
+      checkDayNight()
+      if (monthChanged && settings.get('look.seasonal')) applyLiveSettings()
+    }
+    setTimeout(everyMinute, 60_000)
+  }
+  setTimeout(everyMinute, 60_000)
+  app.on('before-quit', () => {
+    flushListening()
+    stopSound()
+  })
+}
+
+/** The 0.11.0 settings that belong to the app rather than the window: from applyLiveSettings. */
+function applyExtras(): void {
+  const drawn = drawnSettings()
+  setPillSize(settings.get('pill.size'))
+  setPillPlacement({
+    snap: settings.get('pill.snap'),
+    remember: settings.get('pill.rememberPosition'),
+    screen: settings.get('pill.screen'),
+    hideOnWorkspaces: settings.get('pill.hideOnWorkspaces'),
+    clickThrough: settings.get('pill.clickThrough')
+  })
+  applySound(settings.getAll())
+  setAudioMood(!SAFE_MODE && drawn['pill.moodLight'])
+  // The pill's lyric line: LRCLIB is asked only while it is turned on (CLAUDE.md §18).
+  setLyricsWanted('pill', settings.get('pill.lyrics'))
+  setStartAtLogin(settings.get('general.startAtLogin'))
+  if (settings.get('look.exportColours')) {
+    const colours = capsuleColours(capsuleOptions())
+    writeDesktopColours({ ...colours, background: '#050507' })
+  }
+  checkDayNight()
+  const iconKind = settings.get('look.moon')
+  if (iconKind !== lastIconKind) {
+    lastIconKind = iconKind
+    broadcastCustomIcon()
+  }
+}
+
+function registerExtrasIpc(
+  fromSettingsUi: (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => boolean,
+  fromOurViews: (e: Electron.IpcMainInvokeEvent) => boolean
+): void {
+  const fromPalette = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+    shell !== null && e.sender === shell.palette?.webContents
+  const fromPillView = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+    pillView()?.webContents === e.sender
+
+  ipcMain.handle(CH.listeningGet, (e) => (fromOurViews(e) ? getListeningView() : null))
+  ipcMain.on(CH.listeningAction, (e, raw: unknown) => {
+    if (!fromSettingsUi(e) && !fromPillView(e)) return
+    const action = readListeningAction(raw)
+    if (action) applyListening(action)
+  })
+  ipcMain.on(CH.openPage, (e, url: unknown) => {
+    if (!fromSettingsUi(e) && !fromPillView(e)) return
+    if (typeof url !== 'string' || !isSoundCloudUrl(url)) return
+    if (fromPillView(e)) hidePill()
+    if (shell?.settings && fromSettingsUi(e)) closeSettings(shell)
+    openSoundCloudPage(url)
+  })
+
+  ipcMain.on(CH.paletteClose, (e) => {
+    if (shell && fromPalette(e)) closePalette(shell)
+  })
+  ipcMain.on(CH.paletteRun, (e, id: unknown, arg: unknown) => {
+    if (!shell || !fromPalette(e)) return
+    const run = readPaletteRun(id, arg)
+    if (!run) return
+    closePalette(shell)
+    runPaletteCommand(run.id, run.arg)
+  })
+
+  ipcMain.handle(CH.shareImage, async (e, png: unknown, how: unknown, name: unknown) => {
+    if (!fromPillView(e) && !fromSettingsUi(e)) return false
+    if (typeof png !== 'string' || !png.startsWith('data:image/png;base64,')) return false
+    if (png.length > 12_000_000 || (how !== 'copy' && how !== 'save')) return false
+    const image = nativeImage.createFromDataURL(png)
+    if (image.isEmpty()) return false
+    if (how === 'copy') {
+      clipboard.writeImage(image)
+      return true
+    }
+    const safeName =
+      (typeof name === 'string' ? name : 'resound')
+        .replace(/[^\p{L}\p{N} ._-]+/gu, '')
+        .trim()
+        .slice(0, 80) || 'resound'
+    const options: Electron.SaveDialogOptions = {
+      title: 'Save the picture',
+      defaultPath: join(app.getPath('pictures'), `${safeName}.png`),
+      filters: [{ name: 'PNG picture', extensions: ['png'] }]
+    }
+    const parent = pillWindow() ?? shell?.window ?? null
+    const result = parent
+      ? await dialog.showSaveDialog(parent, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return false
+    writeFileSync(result.filePath, image.toPNG())
+    return true
+  })
+
+  ipcMain.handle(CH.customIconChoose, async (e) => {
+    if (!shell || e.sender !== shell.settings?.webContents) return false
+    const chosen = await chooseCustomIcon(shell.window)
+    if (chosen) {
+      settings.set('look.moon', 'custom')
+      applyLiveSettings()
+      broadcastSettings(settings.getAll())
+      broadcastCustomIcon()
+    }
+    return chosen
+  })
+  ipcMain.handle(CH.customIconGet, (e) =>
+    fromOurViews(e) || e.sender === shell?.curtain?.webContents ? customIconDataUrl() : ''
+  )
+
+  ipcMain.handle(CH.lookShare, async (e, how: unknown) => {
+    if (!shell || e.sender !== shell.settings?.webContents) return ''
+    if (how === 'copy') {
+      clipboard.writeText(exportLook(settings.getAll()))
+      return 'Copied. Paste it to a friend, who pastes it back here.'
+    }
+    if (how === 'save') {
+      const result = await dialog.showSaveDialog(shell.window, {
+        title: 'Save this look',
+        defaultPath: join(app.getPath('documents'), 'my-resound-look.json'),
+        filters: [{ name: 'ReSound look', extensions: ['json'] }]
+      })
+      if (result.canceled || !result.filePath) return ''
+      writeFileSync(result.filePath, exportLook(settings.getAll()))
+      return 'Saved.'
+    }
+    let text: string
+    if (how === 'paste') text = clipboard.readText()
+    else if (how === 'load') {
+      const result = await dialog.showOpenDialog(shell.window, {
+        title: 'Load a look',
+        properties: ['openFile'],
+        filters: [{ name: 'ReSound look', extensions: ['json'] }]
+      })
+      const path = result.filePaths[0]
+      if (result.canceled || !path) return ''
+      try {
+        text = readFileSync(path, 'utf8')
+      } catch {
+        return 'That file couldn’t be read.'
+      }
+    } else return ''
+    const values = importLook(text)
+    if (!values) return 'That isn’t a ReSound look.'
+    writeSettings(values)
+    return 'Look applied.'
+  })
+}
+
+function runPaletteCommand(id: string, arg: string): void {
+  if (!shell) return
+  if (id === 'search') return openSoundCloudPage(searchUrl(arg))
+  const [kind, name = ''] = id.split(':')
+  if (kind === 'page') {
+    const url = PAGE_URLS[name]
+    if (url) openSoundCloudPage(url)
+    return
+  }
+  if (kind === 'look') {
+    const preset = LOOK_PRESETS.find((p) => p.id === name)
+    if (preset) writeSettings(presetValues(preset))
+    return
+  }
+  if (kind === 'settings') return openSettingsAt(name)
+  switch (name) {
+    case 'play-pause':
+      return pressPlayback('playPause')
+    case 'next':
+      return pressPlayback('next')
+    case 'previous':
+      notePrevious()
+      return pressPlayback('previous')
+    case 'same-vibe':
+      return void sameVibe()
+    case 'copy-link':
+      return void copyTrackLink(false)
+    case 'copy-link-time':
+      return void copyTrackLink(true)
+    case 'card-copy':
+      return makeCard('copy')
+    case 'card-save':
+      return makeCard('save')
+    case 'lyrics':
+      return toggleLyrics(shell)
+    case 'showcase':
+      return openShowcase(shell)
+    case 'focus':
+      return toggleFocusMode()
+    case 'pill':
+      return foldIntoPill()
+    case 'listening':
+      return openSettingsAt('listening')
+    case 'pin-current':
+      return applyListening({ kind: 'pin-current' })
+    case 'hide-artist':
+      return applyListening({ kind: 'hide-current-artist' })
+    case 'sleep-30':
+    case 'sleep-track':
+    case 'sleep-off':
+      settings.set(
+        'general.sleepTimer',
+        name === 'sleep-30' ? '30' : name === 'sleep-track' ? 'track' : 'off'
+      )
+      applyLiveSettings()
+      broadcastSettings(settings.getAll())
+      soundSleepChanged()
+      return
+    case 'reload':
+      return shell.content.webContents.reload()
   }
 }

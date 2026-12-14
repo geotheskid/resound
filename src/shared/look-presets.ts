@@ -137,13 +137,138 @@ export const LOOK_PRESETS: LookPreset[] = [
       'look.tileHover': 'glow',
       'pill.colour': 'glass'
     }
+  },
+  // Character packs (0.11.0): each one a whole look — colour, curtains, icon and wallpaper.
+  {
+    id: 'pack-emilia',
+    name: 'Emilia pack',
+    description: 'Silver and violet, ice-crystal curtains, a crystal icon and falling snow.',
+    values: {
+      'appearance.capsuleAccent': 'emilia',
+      'look.curtainPattern': 'ice',
+      'look.moon': 'crystal',
+      'look.wallpaper': 'snow',
+      'look.frameColour': 'glow',
+      'look.font': 'rounded',
+      'pill.skin': 'crystal'
+    }
+  },
+  {
+    id: 'pack-rem',
+    name: 'Rem pack',
+    description: 'Sky blue, frosted curtains, a star icon, soft rain and a glass pill.',
+    values: {
+      'appearance.capsuleAccent': 'rem',
+      'look.curtainPattern': 'ice',
+      'look.moon': 'star',
+      'look.wallpaper': 'rain',
+      'look.tileHover': 'glow',
+      'pill.colour': 'glass'
+    }
+  },
+  {
+    id: 'pack-ram',
+    name: 'Ram pack',
+    description: 'Pink, roses on the curtains, petals and a sharp serif.',
+    values: {
+      'appearance.capsuleAccent': 'ram',
+      'look.curtainPattern': 'roses',
+      'look.moon': 'flower',
+      'look.wallpaper': 'petals',
+      'look.font': 'serif',
+      'look.curtain': 'blinds'
+    }
+  },
+  {
+    id: 'pack-beatrice',
+    name: 'Beatrice pack',
+    description: 'Library gold, clockwork curtains, a star and dust in the lamplight.',
+    values: {
+      'appearance.capsuleAccent': 'beatrice',
+      'look.curtainPattern': 'clockwork',
+      'look.moon': 'star',
+      'look.wallpaper': 'particles',
+      'look.font': 'serif',
+      'pill.skin': 'cassette'
+    }
+  },
+  {
+    id: 'pack-echidna',
+    name: 'Echidna pack',
+    description: 'Snow white on black, starry curtains and a night sky that twinkles.',
+    values: {
+      'appearance.capsuleAccent': 'echidna',
+      'look.curtainPattern': 'stars',
+      'look.moon': 'moon',
+      'look.wallpaper': 'stars',
+      'look.frameColour': 'tint',
+      'pill.skin': 'vinyl'
+    }
+  },
+  {
+    id: 'pack-satella',
+    name: 'Satella pack',
+    description: 'The witch’s shadow: deep violet, flames and a glowing frame.',
+    values: {
+      'appearance.capsuleAccent': 'satella',
+      'look.curtainPattern': 'flames',
+      'look.moon': 'flame',
+      'look.wallpaper': 'fireflies',
+      'look.frameColour': 'glow',
+      'look.font': 'mono'
+    }
+  },
+  {
+    id: 'pack-puck',
+    name: 'Puck pack',
+    description: 'The little spirit: warm and cosy, round type, fireflies and a walkman.',
+    values: {
+      'appearance.capsuleAccent': 'puck',
+      'look.curtainPattern': 'stars',
+      'look.moon': 'star',
+      'look.wallpaper': 'fireflies',
+      'look.font': 'rounded',
+      'pill.skin': 'walkman'
+    }
+  },
+  {
+    id: 'pack-subaru',
+    name: 'Subaru pack',
+    description: 'Tracksuit orange, clockwork curtains, falling leaves and a vinyl pill.',
+    values: {
+      'appearance.capsuleAccent': 'subaru',
+      'look.curtainPattern': 'clockwork',
+      'look.moon': 'moon',
+      'look.wallpaper': 'leaves',
+      'look.curtain': 'curtains',
+      'pill.skin': 'vinyl'
+    }
   }
+]
+
+/**
+ * Customize settings a look never touches: where the pill sits, which look the day and night
+ * switch between, focus mode, sharing the colour, and your own picture as the icon.
+ */
+export const KEPT_BY_PRESETS: readonly SettingKey[] = [
+  'look.dayNight',
+  'look.dayLook',
+  'look.nightLook',
+  'look.dayStarts',
+  'look.nightStarts',
+  'look.focusMode',
+  'look.exportColours',
+  'pill.snap',
+  'pill.rememberPosition',
+  'pill.screen',
+  'pill.hideOnWorkspaces',
+  'pill.clickThrough'
 ]
 
 /** The settings a preset resets before setting its own: all of Customize, and the accent's. */
 export const PRESET_KEYS: SettingKey[] = SETTING_KEYS.filter(
   (key) =>
-    SETTINGS[key].section === 'customize' ||
+    (SETTINGS[key].section === 'customize' && !KEPT_BY_PRESETS.includes(key)) ||
     key === 'appearance.capsuleAccent' ||
     key === 'appearance.capsuleGlow' ||
     key === 'appearance.capsuleAmbient'

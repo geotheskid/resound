@@ -132,6 +132,8 @@ export type Shell = {
    * Exists only while open (`toggleLyrics`); what it shows comes from main/lyrics.ts.
    */
   lyrics: WebContentsView | null
+  /** The command palette (renderer/palette, Ctrl+K), over everything while open. */
+  palette: WebContentsView | null
   /**
    * Our navigation rail at the left (renderer/sidebar), while `appearance.sidebar` is not off.
    * Over SoundCloud's page, which leaves room for it with CSS (`sidebarReserve`), and under every
@@ -454,6 +456,7 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     contextMenuRequest: null,
     status: null,
     lyrics: null,
+    palette: null,
     sidebar: null,
     sidebarStyle: 'off',
     pageX: 0,
@@ -693,6 +696,8 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     if (shell.showcase) shell.showcase.setBounds({ x: 0, y: 0, width, height })
     // The curtains cover the whole window, our bar included.
     if (shell.curtain) shell.curtain.setBounds({ x: 0, y: 0, width, height })
+    // The command palette: the whole window, its box drawn near the top, a scrim over the rest.
+    if (shell.palette) shell.palette.setBounds({ x: 0, y: 0, width, height })
 
     // The page makes room for the strip, and stops when it goes. The engine listens for it only
     // while it is drawn; this is a no-op unless that changed.
@@ -1535,7 +1540,7 @@ export function coverWithCurtain(shell: Shell): void {
  * Move the curtains, and resolve once they are still: `close` meets them in the middle, `open`
  * parts them and then takes the view away. Never waits more than a second, whatever the view does.
  */
-export function playCurtain(shell: Shell, mode: 'open' | 'close'): Promise<void> {
+export function playCurtain(shell: Shell, mode: 'open' | 'close' | 'death'): Promise<void> {
   const view = shell.curtain
   if (!view || view.webContents.isDestroyed() || view.webContents.isLoading()) {
     return Promise.resolve()
@@ -1548,7 +1553,7 @@ export function playCurtain(shell: Shell, mode: 'open' | 'close'): Promise<void>
     const finish = (): void => {
       clearTimeout(backstop)
       if (shell.curtainDone === finish) shell.curtainDone = null
-      if (mode === 'open' && !view.webContents.isDestroyed()) view.setVisible(false)
+      if (mode !== 'close' && !view.webContents.isDestroyed()) view.setVisible(false)
       resolve()
     }
     // Long enough for the slowest Customize allows (50% speed: 1.6s), short enough that a view
@@ -2016,6 +2021,59 @@ function lyricsPaneWidth(windowWidth: number): number {
   return Math.round(Math.min(LYRICS_WIDTH, windowWidth * 0.4))
 }
 
+/**
+ * The command palette (Ctrl+K): a view over the whole window, made on first use and then kept,
+ * hidden between uses, so it opens at once. Escape or a command hides it.
+ */
+export function togglePalette(shell: Shell): void {
+  if (shell.palette?.getVisible()) closePalette(shell)
+  else openPalette(shell)
+}
+
+export function openPalette(shell: Shell): void {
+  let view = shell.palette
+  const views = shell.window.contentView
+  if (!view) {
+    view = new WebContentsView({
+      webPreferences: {
+        preload: join(import.meta.dirname, '../preload/chrome.cjs'),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+        devTools: isDev
+      }
+    })
+    hardenSession(view.webContents.session, shell.identity)
+    routeNewWindowsToBrowser(view.webContents)
+    view.setBackgroundColor('#00000000')
+    themeChromeView(view, 'settings')
+    shell.palette = view
+    if (isDev) enableDevToolsShortcut(view)
+    const made = view
+    made.webContents.once('did-finish-load', () => {
+      if (made.webContents.isDestroyed()) return
+      made.webContents.focus()
+      made.webContents.send(CH.paletteOpened)
+    })
+    void made.webContents.loadURL(rendererUrl('palette'))
+  } else if (!view.webContents.isLoading()) {
+    view.webContents.send(CH.paletteOpened)
+  }
+  // On top of everything, the curtains included.
+  views.addChildView(view)
+  view.setVisible(true)
+  shell.layout()
+  view.webContents.focus()
+}
+
+export function closePalette(shell: Shell): void {
+  const view = shell.palette
+  if (!view || !view.getVisible()) return
+  view.setVisible(false)
+  if (!shell.content.webContents.isDestroyed()) shell.content.webContents.focus()
+}
+
 export function toggleLyrics(shell: Shell): void {
   if (shell.lyrics) closeLyrics(shell)
   else openLyrics(shell)
@@ -2363,6 +2421,7 @@ export function rendererUrl(
     | 'context-menu'
     | 'status'
     | 'lyrics'
+    | 'palette'
     | 'sidebar'
     | 'pill'
     | 'curtain'

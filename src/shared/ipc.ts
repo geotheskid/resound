@@ -1,3 +1,4 @@
+import type { ListeningAction, ListeningView } from './listening'
 import type {
   ShowcaseControls,
   ShowcasePlayback,
@@ -64,6 +65,36 @@ export const CH = {
   artworkColourGet: 'look:artwork-colour-get',
   // main -> settings: open on this section (the pill's "Customize")
   settingsOpenSection: 'settings:open-section',
+  // 0.11.0. pill -> main: the pointer is over it, and whether its card is up (main/pill.ts)
+  pillHover: 'pill:hover',
+  // main -> pill: clicks pass through it now, or not
+  pillClickThrough: 'pill:click-through',
+  // main -> pill: the mood light's level, 0 to 1, about 30 times a second while it is on
+  pillLevel: 'pill:level',
+  // pill -> main: search SoundCloud for this
+  pillSearch: 'pill:search',
+  // main -> pill: draw the now-playing card and send it back (shareImage)
+  pillMakeCard: 'pill:make-card',
+  // main -> pill: Return by Death
+  pillDeath: 'pill:death',
+  // our views -> main: a picture we drew (a now-playing card, Wrapped), to copy or save
+  shareImage: 'share:image',
+  // Your listening (main/listening.ts)
+  listeningGet: 'listening:get',
+  listeningChanged: 'listening:changed',
+  listeningAction: 'listening:action',
+  // our views -> main: open a SoundCloud page in the window (pins, history, artists)
+  openPage: 'page:open',
+  // the command palette (renderer/palette)
+  paletteRun: 'palette:run',
+  paletteClose: 'palette:close',
+  paletteOpened: 'palette:opened',
+  // Customize: your own icon (main/custom-icon.ts)
+  customIconChoose: 'icon:choose',
+  customIconGet: 'icon:get',
+  customIconChanged: 'icon:changed',
+  // Customize: a look saved, copied, loaded or pasted
+  lookShare: 'look:share',
 
   // main -> chrome
   navStateChanged: 'nav:state-changed',
@@ -461,7 +492,7 @@ export type ChromeApi = {
   onPillShown(cb: () => void): () => void
 
   /** The curtain view: draw the curtains `close` (meeting in the middle) or `open` (parting). */
-  onCurtain(cb: (mode: 'open' | 'close' | 'cover') => void): () => void
+  onCurtain(cb: (mode: 'open' | 'close' | 'cover' | 'death') => void): () => void
   /** The curtain view: the curtains have finished moving. */
   curtainDone(): void
 
@@ -478,6 +509,43 @@ export type ChromeApi = {
   onArtworkColour(cb: (colour: string | null) => void): () => void
   /** Pushed to Settings: show this section (from the pill's "Customize"). */
   onSettingsOpenSection(cb: (section: string) => void): () => void
+
+  /** The pill only: the pointer is over it (a dot opens), and whether its card is up. */
+  pillHover(state: { hover: boolean; peek: boolean }): void
+  /** Pushed to the pill: clicks pass through it now (true) or not. */
+  onPillClickThrough(cb: (on: boolean) => void): () => void
+  /** Pushed to the pill while its mood light is on: the beat's level, 0 to 1. */
+  onPillLevel(cb: (level: number) => void): () => void
+  /** The pill only: search SoundCloud for this, in the full window. */
+  pillSearch(query: string): void
+  /** Pushed to the pill: draw the now-playing card and send it with `shareImage`. */
+  onPillMakeCard(cb: (how: 'copy' | 'save') => void): () => void
+  /** Pushed to the pill: Return by Death, a crimson flash. */
+  onPillDeath(cb: () => void): () => void
+  /** A PNG we drew (a `data:image/png;base64,` URL), copied or saved through main's dialog. */
+  shareImage(png: string, how: 'copy' | 'save', name: string): Promise<boolean>
+  /** Your listening: stats, history, ratings, notes, folders, pins, hidden artists, badges. */
+  getListening(): Promise<ListeningView | null>
+  onListeningChanged(cb: () => void): () => void
+  /** A change to your listening, checked by `readListeningAction` in main. */
+  listeningAction(action: ListeningAction): void
+  /** Open a soundcloud.com page in the full window (pins, history, recent artists). */
+  openPage(url: string): void
+  /** The command palette only: run a command by id, with its argument. */
+  paletteRun(id: string, arg: string): void
+  paletteClose(): void
+  /** Pushed to the palette each time it opens, so it can clear and focus its box. */
+  onPaletteOpened(cb: () => void): () => void
+  /** Settings only: pick a picture for ReSound's icon (main shows the dialog). */
+  chooseCustomIcon(): Promise<boolean>
+  /** Your own icon as a `data:image/png` URL, or '' for none. */
+  getCustomIcon(): Promise<string>
+  onCustomIconChanged(cb: (icon: string) => void): () => void
+  /**
+   * Settings only: save the Customize look to a file, copy it as text, load one from a file or
+   * paste one. Answers what happened, in words.
+   */
+  lookShare(how: 'save' | 'copy' | 'load' | 'paste'): Promise<string>
 
   /** Open the lyrics pane, or close it if it is open. From the player-bar button. */
   toggleLyrics(): void
