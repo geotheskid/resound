@@ -181,7 +181,7 @@
           >
             <p>
               <strong>Turn on “{plugin.name}”?</strong> It came from your plugins folder, not
-              with BetterSoundCloud.
+              with ReSound.
               {plugin.permissions.length > 0
                 ? 'It will be able to:'
                 : 'It asks for no permissions.'}
@@ -195,8 +195,8 @@
             {/if}
             <p>
               Only turn it on if you trust where it came from. A plugin keeps to that list when
-              it uses BetterSoundCloud’s API, but one written to break the rules could do
-              anything a program on this computer can.
+              it uses ReSound’s API, but one written to break the rules could do anything a
+              program on this computer can.
             </p>
             <div class="buttons">
               <button type="button" class="default" onclick={() => setEnabled(plugin.id, true)}
@@ -315,8 +315,8 @@
     {/if}
     <p class="help">
       Each plugin runs in a process of its own, so a broken one can’t freeze the app. A plugin
-      lists what it will do, and BetterSoundCloud holds it to that list — but cannot stop a
-      plugin written to break the rules. Only add plugins you trust.
+      lists what it will do, and ReSound holds it to that list — but cannot stop a plugin
+      written to break the rules. Only add plugins you trust.
     </p>
   </div>
 {/if}

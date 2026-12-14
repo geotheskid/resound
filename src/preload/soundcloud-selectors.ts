@@ -1,5 +1,5 @@
 /**
- * Every part of SoundCloud's page that BetterSoundCloud reads, in one file.
+ * Every part of SoundCloud's page that ReSound reads, in one file.
  *
  * These are SoundCloud's class names, not ours, and they change when SoundCloud redesigns.
  * When the now-playing info stops updating, this is the file to fix — usually one line.

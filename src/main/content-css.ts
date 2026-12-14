@@ -98,6 +98,11 @@ export interface ContentCssOptions {
    */
   playerReserve?: number | null
   /**
+   * While our sidebar shows: take away what it replaces or what is not this app (SoundCloud's
+   * logo and header links, its app and subscription ads, the footer), whatever the theme.
+   */
+  cleanPage?: boolean
+  /**
    * CSS pixels of the Visualizer's strip floating above SoundCloud's player (§22), or null while
    * it is not showing: the page makes room for it (`stripCss`).
    */
@@ -137,6 +142,7 @@ export function buildContentCss({
   glass,
   autoHideHeader,
   playerReserve,
+  cleanPage = false,
   stripReserve,
   compactHeader,
   fitHeader,
@@ -251,6 +257,8 @@ export function buildContentCss({
   }
 
   if (stripReserve) rules.push(stripCss(stripReserve))
+
+  if (cleanPage) rules.push(CLEAN_PAGE_CSS)
 
   return rules.join('\n')
 }
@@ -688,3 +696,60 @@ export function pictureCss(dataUri: string): string {
   const safe = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUri)
   return `html:root { --bsc-picture: ${safe ? `url("${dataUri}")` : 'none'}; }`
 }
+
+/**
+ * What the sidebar replaces, and what is not this app, taken off SoundCloud's page whatever the
+ * theme (`cleanPage`). Hidden, never removed: a selector that stops matching after a SoundCloud
+ * update only brings that piece back.
+ */
+export const CLEAN_PAGE_CSS = `
+.header__logo,
+.header__navMenu,
+.header__navWrapper,
+.header__upload,
+.header__forArtistsButton,
+.header__upsellWrapper,
+.creatorSubscriptionsButton,
+.l-product-banners,
+.mobileApps,
+.l-footer,
+.playControls__panel.m-upsell-styling,
+.sidebarModule__webiEmbeddedModule,
+iframe.velvetCakeIframe {
+  display: none !important;
+}
+.header__inner {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+/* The page's column fills the panel, up to SoundCloud's widest (1240). */
+html body #app .l-container.l-content {
+  width: auto !important;
+  max-width: 1240px !important;
+  margin-inline: auto !important;
+  padding-inline: 20px !important;
+  box-sizing: border-box !important;
+}
+html body .l-fluid-fixed {
+  width: auto !important;
+}
+/* SoundCloud caps its tile galleries at 208px, tall enough for its own column widths only: in a
+   wider one the tiles grow and their second caption line ("New!") was cut off. */
+html body .tileGallery__sliderPanel {
+  max-height: none !important;
+}
+/* Where the right-hand column holds nothing but SoundCloud's app ad (hidden above), it goes, and
+   the main column takes its room instead of leaving a 360px hole. */
+html body .l-fluid-fixed:not(:has(.l-sidebar-right .sidebarModule:not(.mobileApps))) > .l-sidebar-right {
+  display: none !important;
+}
+html body .l-fluid-fixed:not(:has(.l-sidebar-right .sidebarModule:not(.mobileApps))) > .l-main {
+  margin-right: 0 !important;
+  width: auto !important;
+  border-right: 0 !important;
+}
+.header__middle,
+.header__search {
+  flex: 1 1 auto !important;
+}
+`

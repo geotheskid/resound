@@ -61,7 +61,7 @@ describe('lookUpLyrics', () => {
     expect(request?.params.get('track_name')).toBe('Get Lucky')
     expect(request?.params.get('duration')).toBe('248')
     // LRCLIB asks clients to say who they are.
-    expect(request?.headers['User-Agent']).toMatch(/^BetterSoundCloud\//)
+    expect(request?.headers['User-Agent']).toMatch(/^ReSound\//)
   })
 
   it('keeps & and # inside the parameter they belong to', async () => {

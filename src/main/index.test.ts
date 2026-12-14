@@ -57,6 +57,10 @@ vi.mock('./window', () => ({
   closeSettings: vi.fn(),
   openOnboarding: vi.fn(),
   closeOnboarding: vi.fn(),
+  coverWithCurtain: vi.fn(),
+  playCurtain: () => Promise.resolve(),
+  clearCurtain: vi.fn(),
+  setPageZoom: vi.fn(),
   setContentAppearance: mocks.setContentAppearance,
   setPageTheme: vi.fn(),
   setContentCover: vi.fn(),
@@ -103,6 +107,14 @@ vi.mock('./background', () => ({
   pictureThumbnail: () => null
 }))
 vi.mock('./tray', () => ({ createTray: mocks.createTray }))
+vi.mock('./pill', () => ({
+  showPill: vi.fn(),
+  hidePill: vi.fn(),
+  destroyPill: vi.fn(),
+  pillView: () => null,
+  pillVisible: () => false,
+  pillWindow: () => null
+}))
 // The shortcuts and playback control: the real ones register system-wide keys, load the native
 // media helper and ask Linux's D-Bus and sound server, none of which a test should do.
 vi.mock('./shortcuts', () => ({
@@ -145,6 +157,7 @@ vi.mock('./blocker', () => ({
 vi.mock('./settings-store', () => ({
   get: () => true,
   getAll: () => ({}),
+  set: () => undefined,
   reset: mocks.settingsReset
 }))
 vi.mock('./themes', () => ({

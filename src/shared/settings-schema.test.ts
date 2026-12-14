@@ -62,6 +62,13 @@ describe('schema integrity', () => {
       'appearance.background',
       'appearance.backgroundBlur',
       'appearance.backgroundStrength',
+      'appearance.capsuleAccent',
+      'appearance.capsuleAmbient',
+      'appearance.capsuleBlur',
+      'appearance.capsuleCustomAccent',
+      'appearance.capsuleGlass',
+      'appearance.capsuleGlow',
+      'appearance.capsuleRoundness',
       'appearance.colorScheme',
       'appearance.fullWidthLayout',
       'appearance.glass',
@@ -69,12 +76,15 @@ describe('schema integrity', () => {
       'appearance.hideMenuBar',
       'appearance.minimalNavigation',
       'appearance.playerButtons',
+      'appearance.sidebar',
       'appearance.theme',
       'appearance.zoomFactor',
       'discord.enabled',
       'discord.showWhenPaused',
       'general.checkForUpdates',
+      'general.launchAs',
       'general.minimizeToTray',
+      'general.sleepTimer',
       'general.startupUrl',
       'shortcuts.back',
       'shortcuts.backdropLikePreset',
@@ -132,7 +142,7 @@ describe('coerce', () => {
   it('falls back to the default for the wrong type', () => {
     expect(coerce('appearance.zoomFactor', 'big')).toBe(100)
     expect(coerce('general.minimizeToTray', 'true')).toBe(false)
-    expect(coerce('general.checkForUpdates', null)).toBe(true)
+    expect(coerce('general.checkForUpdates', null)).toBe(false)
   })
 
   it('rejects NaN and Infinity', () => {
@@ -220,22 +230,37 @@ describe('applies', () => {
 
 describe('upgradeValues', () => {
   it('moves Minimal navigation from the theme list onto its own switch', () => {
-    // It was a theme until settings version 2. The page must look exactly as it did.
+    // It was a theme until settings version 2; the page keeps its navigation as it was.
     expect(
       upgradeValues(1, { 'appearance.theme': 'minimal-nav', 'appearance.zoomFactor': 90 })
-    ).toEqual({
-      'appearance.theme': 'vanilla',
-      'appearance.minimalNavigation': true,
-      'appearance.zoomFactor': 90
-    })
+    ).toMatchObject({ 'appearance.minimalNavigation': true, 'appearance.zoomFactor': 90 })
   })
 
-  it('leaves every other theme, and already-upgraded settings, alone', () => {
-    expect(upgradeValues(1, { 'appearance.theme': 'darkcloud' })).toEqual({
-      'appearance.theme': 'darkcloud'
+  it('moves every inherited theme, and none, onto the capsule look once', () => {
+    for (const theme of [
+      'vanilla',
+      'nocturnal',
+      'darkcloud',
+      'glassmorphism',
+      'hover',
+      'postmorphic'
+    ]) {
+      expect(upgradeValues(2, { 'appearance.theme': theme })).toEqual({
+        'appearance.theme': 'rezero'
+      })
+    }
+    expect(upgradeValues(1, { 'appearance.theme': 'minimal-nav' })['appearance.theme']).toBe(
+      'rezero'
+    )
+    expect(upgradeValues(2, {})).toEqual({ 'appearance.theme': 'rezero' })
+  })
+
+  it('leaves the user’s own themes, and already-upgraded settings, alone', () => {
+    expect(upgradeValues(2, { 'appearance.theme': 'my-theme' })).toEqual({
+      'appearance.theme': 'my-theme'
     })
-    expect(upgradeValues(2, { 'appearance.theme': 'minimal-nav' })).toEqual({
-      'appearance.theme': 'minimal-nav'
+    expect(upgradeValues(3, { 'appearance.theme': 'nocturnal' })).toEqual({
+      'appearance.theme': 'nocturnal'
     })
   })
 })

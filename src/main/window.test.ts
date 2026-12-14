@@ -33,7 +33,7 @@ describe('layout() owns every view position', () => {
     // The pane sits between SoundCloud's header and play bar, whose heights follow the zoom, so a
     // resize or a zoom change must move it — from layout(), like every other view.
     const body = layoutBody()
-    expect(body).toContain('fitLyricsPane(shell, strip)')
+    expect(body).toContain('fitLyricsPane(shell)')
     expect(body).toContain('shell.lyrics.setVisible(!pageHidden)')
   })
 
@@ -45,7 +45,7 @@ describe('layout() owns every view position', () => {
 
   it('places the visualizer’s own view over the page, beside the lyrics pane, and hides it with the page', () => {
     const body = layoutBody()
-    expect(body).toContain('fitVisualView(shell, strip)')
+    expect(body).toContain('fitVisualView(shell)')
     expect(body).toContain('shell.visualView.setVisible(!pageHidden)')
     // The engine listens for it only while it is drawn, and Settings, opaque, hides it…
     expect(body).toMatch(
@@ -77,7 +77,7 @@ describe('layout() owns every view position', () => {
     // upward from the bar right under it: it must step aside for the pointer, or they would be
     // dead to clicks.
     const body = layoutBody()
-    expect(body).toMatch(/y: height - barHeight - VISUAL_STRIP_HEIGHT/)
+    expect(body).toMatch(/y: page\.y \+ page\.height - barHeight - VISUAL_STRIP_HEIGHT/)
     expect(body).toContain('!shell.visualStripAside')
     expect(body).toContain('watchVisualStrip(shell, watchStrip)')
     // Watched only while it is in place and the window focused, and never aside when not watched.
@@ -92,7 +92,9 @@ describe('layout() owns every view position', () => {
     // Settings is opaque and covers it, so it is not drawn while Settings is open either.
     expect(body).toMatch(/const visualStripDrawn =\s+[^\n]*!ourPageOpen/)
     // The page's room for it is re-decided whenever it comes or goes, from the same flag…
-    expect(body).toMatch(/if \(visualStripFlipped\) void applyContentCss\(/)
+    expect(body).toMatch(
+      /if \(visualStripFlipped \|\| zoomChanged\) \{\s+void applyContentCss\(/
+    )
     expect(SRC).toMatch(/stripReserve = shell\.visualStripShowing \?/)
     // …and the engine listens for it only while it is drawn.
     expect(body).toContain("setVisualPlaceShown('strip', visualStripDrawn)")
@@ -112,7 +114,8 @@ describe('layout() owns every view position', () => {
     // if layout() forgot it, a menu opened after a resize would be drawn against stale bounds
     // and its click-catcher would cover the wrong part of the window.
     const body = layoutBody()
-    expect(body).toMatch(/fitBelowHeader\(window, shell\.contextMenu, strip\)/)
+    // Exactly over SoundCloud's page, which starts beside the sidebar (pageX).
+    expect(body).toContain('shell.contextMenu.setBounds(page)')
   })
 
   it('is the only place that decides whether our own bar shows', () => {
@@ -135,9 +138,9 @@ describe('layout() owns every view position', () => {
     expect(body).toContain('const barShows = !embeddedShows || ourPageOpen')
     expect(body).toContain('fitBelowHeader(window, shell.onboarding, HEADER_HEIGHT)')
     expect(body).toContain('header.setVisible(barShows)')
-    expect(body).toContain(
-      'content.setBounds({ x: 0, y: strip, width, height: height - strip })'
-    )
+    // The page is a panel in the frame, below the bar's strip, and keeps its place under Settings.
+    expect(body).toContain('y: strip + FRAME_GAP,')
+    expect(body).toContain('content.setBounds(page)')
     expect(body).toContain('fitBelowHeader(window, shell.settings, HEADER_HEIGHT)')
     expect(body).toMatch(/shell\.embedded\.setVisible\(\s+embeddedShows && !ourPageOpen/)
     // Opening and closing it re-run the layout, which alone decides the bar.
@@ -150,7 +153,7 @@ describe('layout() owns every view position', () => {
     // SoundCloud's page, the buttons drawn over SoundCloud's header have no header under them,
     // so `embeddedShows` must turn off and our bar come back.
     const body = layoutBody()
-    expect(body).toMatch(/fitBelowHeader\(window, shell\.status, strip\)/)
+    expect(body).toContain('shell.status.setBounds(page)')
     expect(body).toMatch(/const embeddedShows = [^\n]*!pageHidden/)
   })
 

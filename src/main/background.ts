@@ -102,7 +102,7 @@ export function storePicture(path: string): ChooseResult {
 
   const image = nativeImage.createFromPath(path)
   if (image.isEmpty()) {
-    return { status: 'failed', error: 'That file is not a picture BetterSoundCloud can read.' }
+    return { status: 'failed', error: 'That file is not a picture ReSound can read.' }
   }
 
   const size = image.getSize()

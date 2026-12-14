@@ -1,4 +1,5 @@
 import type { Settings } from '@shared/settings-schema'
+import { CAPSULE_ACCENTS, CAPSULE_ACCENT_LABELS } from '@shared/capsule'
 import type { UpdateReach } from '@shared/updates'
 import type { OnboardingFigureName } from './onboarding-figure'
 
@@ -17,6 +18,8 @@ import type { OnboardingFigureName } from './onboarding-figure'
 export type Picture =
   | { kind: 'figure'; name: OnboardingFigureName }
   | { kind: 'mode'; name: 'mode-light' | 'mode-dark' | 'mode-system' }
+  /** A capsule in one accent colour, on ReSound's black. */
+  | { kind: 'swatch'; colour: string; glow: string }
 
 /** One answer. */
 export type Choice = {
@@ -62,11 +65,25 @@ export type Step =
     }
   | { kind: 'sign-in'; id: string; title: string; lead: string; choices: SignInChoice[] }
 
+/** One tile per built-in accent, each choosing the capsule look in that colour. */
+const ACCENT_CHOICES: Choice[] = (
+  Object.keys(CAPSULE_ACCENTS) as (keyof typeof CAPSULE_ACCENTS)[]
+).map((id): Choice => {
+  const [accent, glow] = CAPSULE_ACCENTS[id]
+  return {
+    id,
+    label: CAPSULE_ACCENT_LABELS[id],
+    detail: '',
+    picture: { kind: 'swatch', colour: accent, glow },
+    set: { 'appearance.theme': 'rezero', 'appearance.capsuleAccent': id }
+  }
+})
+
 export const STEPS: Step[] = [
   {
     kind: 'welcome',
     id: 'welcome',
-    title: 'Welcome to BetterSoundCloud',
+    title: 'Welcome to ReSound',
     lead:
       'SoundCloud on your desktop, with what a browser tab can’t do: protected tracks that play, ' +
       'ads kept out, your music on Discord. A few questions first; every answer can be changed ' +
@@ -108,7 +125,7 @@ export const STEPS: Step[] = [
     id: 'mode',
     title: 'Light or dark?',
     lead:
-      'For BetterSoundCloud’s own bar and panels, and this welcome. SoundCloud’s page keeps a ' +
+      'For ReSound’s own bar and panels, and this welcome. SoundCloud’s page keeps a ' +
       'light or dark setting of its own, in SoundCloud’s settings.',
     choices: [
       {
@@ -135,12 +152,13 @@ export const STEPS: Step[] = [
     ]
   },
   {
-    kind: 'theme',
-    id: 'theme',
-    title: 'Pick a theme',
+    kind: 'choice',
+    id: 'accent',
+    title: 'Pick your colour',
     lead:
-      'A theme restyles SoundCloud’s page and our bar. None keeps SoundCloud’s own look. Your own ' +
-      'themes go in the themes folder, from Settings → Themes.'
+      'It lights the buttons, the playing track and the glow around every capsule. ' +
+      'Settings → Themes has a picker for any colour, and the glass and roundness sliders.',
+    choices: ACCENT_CHOICES
   },
   {
     kind: 'choice',
@@ -214,7 +232,7 @@ export const STEPS: Step[] = [
     kind: 'choice',
     id: 'startup',
     title: 'Where should SoundCloud open?',
-    lead: 'The page you see each time BetterSoundCloud starts.',
+    lead: 'The page you see each time ReSound starts.',
     choices: [
       {
         id: 'discover',
@@ -251,7 +269,7 @@ export const STEPS: Step[] = [
     id: 'close',
     title: 'When you close the window…',
     lead:
-      'Closing can quit, or keep the music playing with BetterSoundCloud in the tray. Quit from ' +
+      'Closing can quit, or keep the music playing with ReSound in the tray. Quit from ' +
       'the tray menu ends it.',
     platforms: ['win32', 'linux'],
     choices: [

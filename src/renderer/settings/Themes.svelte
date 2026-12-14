@@ -16,6 +16,8 @@
 
   /** Means "no theme". Never a file, so nothing can shadow it. Mirrors NO_THEME in main. */
   const NONE = 'vanilla'
+  /** ReSound's own look (resources/themes/rezero.css), shown first. */
+  const CAPSULE = 'rezero'
 
   let themes = $state<ThemeSummary[] | null>(null)
   let pictures = $state<Record<string, string>>({})
@@ -120,8 +122,12 @@
 {:else}
   <!-- The page's title already says Themes: the gallery is named for screen readers only. -->
   <div class="gallery" role="radiogroup" aria-label="Theme" data-bsc-theme-list>
+    <!-- ReSound's own capsule look first, as the app's look; then None and every other theme. -->
+    {#each themes.filter((t) => t.id === CAPSULE) as theme (theme.id)}
+      {@render card(theme.id, theme.name, meta(theme), theme.description, theme.preview)}
+    {/each}
     {@render card(NONE, 'None', 'SoundCloud’s own look', '', [])}
-    {#each themes as theme (theme.id)}
+    {#each themes.filter((t) => t.id !== CAPSULE) as theme (theme.id)}
       {@render card(theme.id, theme.name, meta(theme), theme.description, theme.preview)}
     {/each}
   </div>
@@ -156,9 +162,9 @@
       >Open themes folder</button
     >
     <p class="help">
-      Themes are CSS: they restyle SoundCloud’s page and BetterSoundCloud’s own windows, and
-      cannot run code. A theme can load pictures from the internet on SoundCloud’s page, which
-      lets that site see when you use it.
+      Themes are CSS: they restyle SoundCloud’s page and ReSound’s own windows, and cannot run
+      code. A theme can load pictures from the internet on SoundCloud’s page, which lets that
+      site see when you use it.
     </p>
   </div>
 {/if}
@@ -202,7 +208,7 @@
     margin-bottom: 6px;
     padding: 3px;
     border: 2px solid transparent;
-    border-radius: var(--bsc-radius);
+    border-radius: calc(var(--bsc-radius-card, 10px) + 5px);
   }
 
   .card:hover .picture {

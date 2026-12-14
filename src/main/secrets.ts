@@ -32,7 +32,7 @@ function file(): string {
 /** Why secrets cannot be stored on this computer, or '' when they can. Only valid after ready. */
 export function secretsUnavailableReason(): string {
   if (!safeStorage.isEncryptionAvailable()) {
-    return 'This computer has no system keychain BetterSoundCloud can use, so secrets cannot be stored safely.'
+    return 'This computer has no system keychain ReSound can use, so secrets cannot be stored safely.'
   }
   if (
     process.platform === 'linux' &&
@@ -40,7 +40,7 @@ export function secretsUnavailableReason(): string {
   ) {
     return (
       'No keyring is running (GNOME Keyring or KWallet), so secrets cannot be stored safely. ' +
-      'Start one and restart BetterSoundCloud.'
+      'Start one and restart ReSound.'
     )
   }
   return ''

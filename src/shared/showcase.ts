@@ -222,7 +222,7 @@ function fromHsl(h: number, s: number, l: number): Rgb {
   return { r: hue(h + 1 / 3) * 255, g: hue(h) * 255, b: hue(h - 1 / 3) * 255 }
 }
 
-/** What the showcase's controls can ask for: playback, or BetterSoundCloud's own volume. */
+/** What the showcase's controls can ask for: playback, or ReSound's own volume. */
 export const SHOWCASE_PLAYBACK = ['playPause', 'next', 'previous'] as const
 export type ShowcasePlayback = (typeof SHOWCASE_PLAYBACK)[number]
 export const SHOWCASE_VOLUME = ['up', 'down', 'mute'] as const
@@ -239,7 +239,7 @@ export function isShowcaseVolume(value: unknown): value is ShowcaseVolume {
 /** Whether the showcase's playback and volume buttons can do anything on this computer. */
 export type ShowcaseControls = { playback: boolean; volume: boolean }
 
-/** BetterSoundCloud's level in the system mixer after a volume press, or null with no sound yet. */
+/** ReSound's level in the system mixer after a volume press, or null with no sound yet. */
 export type ShowcaseVolumeLevel = { level: number; muted: boolean } | null
 
 /** "62%", or "Muted". */

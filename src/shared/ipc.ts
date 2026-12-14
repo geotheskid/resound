@@ -20,6 +20,14 @@ import type { GlassStatus } from './glass'
 import type { ShortcutStatus } from './shortcuts'
 
 /** Every IPC channel name, in one place. Strings are never written inline. */
+/** What the pill does once its curtains have closed. */
+export type PillAction = 'expand' | 'hide' | 'quit'
+
+/** Whether a message from the pill names one of its actions. */
+export function isPillAction(value: unknown): value is PillAction {
+  return value === 'expand' || value === 'hide' || value === 'quit'
+}
+
 export const CH = {
   // chrome (header) -> main
   windowMinimize: 'window:minimize',
@@ -32,6 +40,21 @@ export const CH = {
   settingsToggle: 'settings:toggle',
   menuBarToggle: 'window:menu-bar-toggle',
   settingsClose: 'settings:close',
+  // sidebar -> main: open one of its pages (src/shared/sidebar.ts)
+  sidebarGo: 'sidebar:go',
+  // our bar or the sidebar -> main: fold the window into the pill
+  toPill: 'pill:enter',
+  // pill -> main
+  pillPlayback: 'pill:playback',
+  pillMenu: 'pill:menu',
+  pillDone: 'pill:done',
+  // main -> pill: its right-click menu was used; close the curtains, then answer pillDone
+  pillClosing: 'pill:closing',
+  // main -> pill: it is being shown, play the curtains open
+  pillShown: 'pill:shown',
+  // main <-> the curtain view over the main window
+  curtainPlay: 'curtain:play',
+  curtainDone: 'curtain:done',
 
   // main -> chrome
   navStateChanged: 'nav:state-changed',
@@ -143,7 +166,7 @@ export const CH = {
   // main); only the showcase itself closes it. It reads lyrics through `lyricsGet`/`lyricsChanged`.
   showcaseOpen: 'showcase:open',
   showcaseClose: 'showcase:close',
-  // The showcase's own controls: playback through main/playback.ts, BetterSoundCloud's volume,
+  // The showcase's own controls: playback through main/playback.ts, ReSound's volume,
   // and whether either can work on this computer.
   showcasePlayback: 'showcase:playback',
   showcaseVolume: 'showcase:volume',
@@ -190,6 +213,8 @@ export type NavState = {
    * not a move inside the page, and not a frame within it such as the sign-in box.
    */
   loading: boolean
+  /** The path of SoundCloud's page, for the sidebar to mark where you are. */
+  path: string
 }
 
 export type WindowState = {
@@ -401,6 +426,30 @@ export type ChromeApi = {
   pluginAction(id: string, actionId: string): void
   openPluginsFolder(): void
 
+  /** Open one of the sidebar's pages (a route id from src/shared/sidebar.ts). */
+  sidebarGo(route: string): void
+  /** Fold the window away, curtains and all, and float the pill player instead. */
+  toPill(): void
+
+  /** The pill player only: play/pause, next or previous, through main/playback.ts. */
+  pillPlayback(action: 'playPause' | 'next' | 'previous'): void
+  /** The pill player only: show its right-click menu (Open, Hide, Quit). */
+  pillMenu(): void
+  /**
+   * The pill player only: its curtains have closed for this action. `expand` opens the full
+   * window, `hide` hides the pill (the tray brings it back), `quit` quits.
+   */
+  pillDone(action: PillAction): void
+  /** Pushed to the pill when its menu was used: close the curtains, then send `pillDone`. */
+  onPillClosing(cb: (action: PillAction) => void): () => void
+  /** Pushed to the pill each time it is shown, so it can draw its curtains opening. */
+  onPillShown(cb: () => void): () => void
+
+  /** The curtain view: draw the curtains `close` (meeting in the middle) or `open` (parting). */
+  onCurtain(cb: (mode: 'open' | 'close' | 'cover') => void): () => void
+  /** The curtain view: the curtains have finished moving. */
+  curtainDone(): void
+
   /** Open the lyrics pane, or close it if it is open. From the player-bar button. */
   toggleLyrics(): void
   /** The pane closing itself: its close button, or Escape. */
@@ -438,7 +487,7 @@ export type ChromeApi = {
   closeShowcase(): void
   /** The showcase only: play or pause, next or previous track, as the media keys do. */
   showcasePlayback(action: ShowcasePlayback): void
-  /** The showcase only: BetterSoundCloud's own volume, up, down or mute; where it landed. */
+  /** The showcase only: ReSound's own volume, up, down or mute; where it landed. */
   showcaseVolume(action: ShowcaseVolume): Promise<ShowcaseVolumeLevel>
   /** The showcase only: whether its playback and volume buttons can work here. */
   getShowcaseControls(): Promise<ShowcaseControls>

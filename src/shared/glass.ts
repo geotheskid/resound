@@ -73,7 +73,7 @@ export function describeGlassStatus(
       return {
         lead: 'Off in safe mode',
         detail:
-          'Safe mode turns off hardware acceleration, which Glass needs. Start BetterSoundCloud normally to see it.'
+          'Safe mode turns off hardware acceleration, which Glass needs. Start ReSound normally to see it.'
       }
     case 'no-acceleration':
       return {
@@ -83,8 +83,7 @@ export function describeGlassStatus(
     case 'restart':
       return {
         lead: 'Not showing yet',
-        detail:
-          'Hardware acceleration comes back when BetterSoundCloud restarts, and Glass with it.'
+        detail: 'Hardware acceleration comes back when ReSound restarts, and Glass with it.'
       }
     case 'not-built':
       return {

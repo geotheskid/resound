@@ -13,7 +13,7 @@
    * React-managed header and overwriting innerHTML on live nodes, which broke on every
    * SoundCloud release and produced an exception storm when a selector went stale.
    *
-   * It exists only while the BetterSoundCloud bar is hidden. The collapse button below is
+   * It exists only while the ReSound bar is hidden. The collapse button below is
    * the only way back, so it must never be the thing that breaks.
    */
 
@@ -22,7 +22,7 @@
    * Follows SOUNDCLOUD's light/dark setting, not ours. This view is a separate document
    * composited over their header, so it cannot inherit their colours through CSS — main
    * tells it. Hard-coded white vanished completely when somebody chose Light in SoundCloud's
-   * settings, which with the BetterSoundCloud bar hidden also meant losing the only way to
+   * settings, which with the ReSound bar hidden also meant losing the only way to
    * get it back.
    */
   let page = $state<PageTheme>('dark')
@@ -54,8 +54,8 @@
 >
   <button
     class="restore"
-    title="Show the BetterSoundCloud bar"
-    aria-label="Show the BetterSoundCloud bar"
+    title="Show the ReSound bar"
+    aria-label="Show the ReSound bar"
     onclick={() => window.bsc.toggleMenuBar()}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">

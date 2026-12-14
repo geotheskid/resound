@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, rewrite]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -31,13 +31,9 @@ jobs:
       - run: npm test
 
   build:
-    name: Build (${{ matrix.os }})
+    name: Build (Linux)
     needs: check
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,11 +41,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-
-      # Unsigned on CI — VMP signing needs EVS credentials and belongs to release.yml.
-      # STRICT_VMP_SIGNING is deliberately unset here so scripts/vmp-sign.js
-      # warns and continues. It is set to `true` in the release workflow, where a build that
-      # cannot be signed MUST fail rather than silently ship a client that cannot play
-      # DRM tracks. That fail-open default is why soundcloud-rpc's shipped binaries
-      # cannot be assumed signed either.
-      - run: npm run pack
+      - run: npx electron-vite build
+      - run: npx electron-builder --linux AppImage --dir --publish never

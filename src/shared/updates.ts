@@ -1,5 +1,5 @@
 /**
- * Updating BetterSoundCloud: what kind of install this is, what the updater is doing, and every
+ * Updating ReSound: what kind of install this is, what the updater is doing, and every
  * word the user sees about it. Pure, so main and the settings panel share one copy and it is
  * tested without Electron. main/updater.ts drives electron-updater; this file decides.
  */
@@ -19,7 +19,7 @@ export type InstallKind =
   | 'mac'
   /** Run from source (`npm run dev`, `electron .`). */
   | 'source'
-  /** Packaged, but not by a BetterSoundCloud release: an unpacked folder, Nix, a distro build. */
+  /** Packaged, but not by a ReSound release: an unpacked folder, Nix, a distro build. */
   | 'other'
 
 /** What main knows about the running copy. Read by main, judged here. */
@@ -159,7 +159,7 @@ export function describeUpdateStatus(status: UpdateStatus): UpdateMessage {
         : {
             lead: 'Updated elsewhere',
             detail:
-              'This copy wasn’t installed from a BetterSoundCloud release, so whatever installed it keeps it up to date.',
+              'This copy wasn’t installed from a ReSound release, so whatever installed it keeps it up to date.',
             problem: '',
             action: null
           }
@@ -250,7 +250,7 @@ export function updateNotification(
 ): { title: string; body: string } | null {
   if (status.state === 'ready') {
     return {
-      title: `BetterSoundCloud ${status.version} is ready`,
+      title: `ReSound ${status.version} is ready`,
       body: status.auto
         ? 'Restart to update, or it installs the next time you quit.'
         : 'Restart to update.'
@@ -258,7 +258,7 @@ export function updateNotification(
   }
   if (status.state === 'available' && updateReach(status.kind) === 'tell') {
     return {
-      title: `BetterSoundCloud ${status.version} is available`,
+      title: `ReSound ${status.version} is available`,
       body: howToGet(status.kind)
     }
   }
@@ -294,7 +294,7 @@ export function readUpdateError(error: unknown): { kind: 'no-update' } | UpdateF
   return { kind: 'other', message: firstLine.slice(0, 200) || 'An unknown error.' }
 }
 
-const REPO = 'https://github.com/AlirezaKJ/BetterSoundCloud'
+const REPO = 'https://github.com/geotheskid/resound'
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 /** The GitHub page for a release, or the releases list for anything that is not a version. */

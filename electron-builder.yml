@@ -1,6 +1,6 @@
-appId: com.alirezakj.bettersoundcloud
-productName: BetterSoundCloud
-copyright: Copyright © 2023-2026 Alireza Karimi Jafari
+appId: io.github.resound.app
+productName: ReSound
+copyright: Copyright © 2023-2026 Alireza Karimi Jafari (BetterSoundCloud); ReSound changes 2026
 
 directories:
   output: release
@@ -51,9 +51,9 @@ afterSign: scripts/vmp-after-sign.js
 # for a hand-run `--publish`, and a draft means nothing goes public without a person.
 publish:
   provider: github
-  owner: AlirezaKJ
-  repo: BetterSoundCloud
-  releaseType: draft
+  owner: geotheskid
+  repo: resound
+  releaseType: release
 
 win:
   target:
@@ -66,7 +66,7 @@ win:
   # failing every Windows build. It holds every size Windows asks for at every display scale, each
   # drawn for its pixels, from the mark's source (CLAUDE.md §1, "The icons").
   icon: build-resources/icon.ico
-  artifactName: BetterSoundCloud-${version}-win-${arch}.${ext}
+  artifactName: ReSound-${version}-win-${arch}.${ext}
 
 # The installer and the portable build are both .exe files, so each needs its own name: with
 # one shared name the portable build, written second, silently replaced the installer, and
@@ -81,10 +81,10 @@ nsis:
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  artifactName: BetterSoundCloud-${version}-win-${arch}-setup.${ext}
+  artifactName: ReSound-${version}-win-${arch}-setup.${ext}
 
 portable:
-  artifactName: BetterSoundCloud-${version}-win-${arch}-portable.${ext}
+  artifactName: ReSound-${version}-win-${arch}-portable.${ext}
 
 mac:
   target:
@@ -96,21 +96,20 @@ mac:
   gatekeeperAssess: false
   entitlements: build-resources/entitlements.mac.plist
   entitlementsInherit: build-resources/entitlements.mac.inherit.plist
-  artifactName: BetterSoundCloud-${version}-mac-${arch}.${ext}
+  artifactName: ReSound-${version}-mac-${arch}.${ext}
 
 linux:
   target:
     - AppImage
     - deb
-    - rpm
   # A folder of sizes (16x16.png …), each drawn for its pixels, rather than one PNG shrunk.
   icon: build-resources/icons
   category: AudioVideo
-  executableName: bettersoundcloud
-  synopsis: A desktop client for SoundCloud
-  artifactName: BetterSoundCloud-${version}-linux-${arch}.${ext}
+  executableName: resound
+  synopsis: A glassy, Re:Zero-themed desktop client for SoundCloud
+  artifactName: ReSound-${version}-linux-${arch}.${ext}
   desktop:
     entry:
-      Name: BetterSoundCloud
+      Name: '#1 Skids ReSound'
       Categories: AudioVideo;Audio;Music;
-      StartupWMClass: BetterSoundCloud
+      StartupWMClass: ReSound

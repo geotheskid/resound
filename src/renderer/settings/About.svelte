@@ -13,11 +13,13 @@
    * of CHANGELOG.md, the same text as its release notes on GitHub, bundled at build time.
    */
 
-  const REPOSITORY = 'https://github.com/AlirezaKJ/BetterSoundCloud'
+  const REPOSITORY = 'https://github.com/geotheskid/resound'
 
   let version = $state('')
   const meta = $derived(
-    [version && `Version ${version}`, 'MIT licence', 'by AlirezaKJ'].filter(Boolean).join(' · ')
+    [version && `Version ${version}`, 'MIT licence', 'by geotheskid']
+      .filter(Boolean)
+      .join(' · ')
   )
   const entry = $derived<ChangelogEntry | null>(
     version ? changelogEntry(changelog, version, REPOSITORY) : null
@@ -42,15 +44,16 @@
 <div class="app" data-bsc-about>
   <img src={logoUrl} alt="" width="57" height="36" />
   <div>
-    <p class="app-name">BetterSoundCloud</p>
+    <p class="app-name">#1 Skids ReSound</p>
     <p class="meta">{meta}</p>
+    <p class="meta">Built on BetterSoundCloud by AlirezaKJ (MIT).</p>
   </div>
 </div>
 
 <div class="update"><UpdateStatus /></div>
 
 <p class="links" data-bsc-about-links>
-  <a href={REPOSITORY} target="_blank" rel="noreferrer">GitHub</a>
+  <a href={REPOSITORY} target="_blank" rel="noreferrer">BetterSoundCloud on GitHub</a>
   <span aria-hidden="true">·</span>
   <a href={`${REPOSITORY}/issues`} target="_blank" rel="noreferrer">Report a problem</a>
   <span aria-hidden="true">·</span>

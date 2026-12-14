@@ -1,0 +1,582 @@
+/**
+ * @name Re:Zero — Witch's Night
+ * @author ReSound
+ * @version 1.0.0
+ * @mode dark
+ * @description Pitch black with frosted-glass panels, capsule-shaped buttons and a moonlit glow.
+ *              Pick the accent (Emilia, Rem, Ram, Beatrice, Satella, Return by Death or your
+ *              own), blur, glass, roundness and glow under "Capsule look".
+ * @preview #050507 #0e0d14 #ecebf5 #b48cff #6fa8ff
+ * @license MIT
+ */
+
+/*
+ * How this theme is tuned.
+ *
+ * Every colour, blur and radius below is a `--rz-*` variable. The defaults are on `:root` here;
+ * Settings → Themes → "Capsule look" writes the listener's values on `html:root`, which is more
+ * specific, so they win whichever sheet arrives first (capsuleCss in src/shared/capsule.ts).
+ */
+:root {
+  --rz-accent: #b48cff;
+  --rz-accent-rgb: 180 140 255;
+  --rz-accent-rgbc: 180, 140, 255;
+  --rz-accent-2: #6fa8ff;
+  --rz-accent-2-rgb: 111 168 255;
+  --rz-ink: #ecebf5;
+  --rz-ink-rgb: 236 235 245;
+  --rz-ink-2: #a9a6bd;
+  --rz-void: #050507;
+  --rz-glass-alpha: 0.55;
+  --rz-blur: 18px;
+  --rz-radius: 20px;
+  --rz-pill: 999px;
+  --rz-glow: 0.5;
+  --rz-ambient: 1;
+
+  /* Derived. */
+  --rz-glass: rgb(12 11 18 / var(--rz-glass-alpha));
+  --rz-glass-strong: rgb(9 8 14 / calc(var(--rz-glass-alpha) + 0.25));
+  --rz-edge: rgb(var(--rz-ink-rgb) / 9%);
+  --rz-edge-lit: rgb(var(--rz-accent-rgb) / calc(var(--rz-glow) * 0.55));
+  --rz-shadow:
+    0 10px 40px rgb(0 0 0 / 55%), 0 0 calc(var(--rz-glow) * 36px) rgb(var(--rz-accent-rgb) / calc(var(--rz-glow) * 0.18));
+  --rz-sheen: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 7%) 0%,
+    rgb(255 255 255 / 1.5%) 38%,
+    rgb(255 255 255 / 0%) 60%
+  );
+}
+
+/* ── The night sky ────────────────────────────────────────────────────────────────────────────
+   Pure black with two faint moons of accent light in opposite corners, so the glass has
+   something to frost. It sits on <html>; the Background setting, when on, fades into it. */
+html {
+  background:
+    radial-gradient(
+        1100px 700px at 12% -8%,
+        rgb(var(--rz-accent-rgb) / calc(var(--rz-ambient) * 0.16)),
+        transparent 70%
+      )
+      fixed,
+    radial-gradient(
+        900px 650px at 105% 110%,
+        rgb(var(--rz-accent-2-rgb) / calc(var(--rz-ambient) * 0.12)),
+        transparent 70%
+      )
+      fixed,
+    var(--rz-void) !important;
+}
+
+body {
+  background: transparent !important;
+}
+
+/* SoundCloud's own palette, recoloured. `body[class]` is one step more specific than its
+   `.theme-dark` / `.theme-light`, which is what an inserted sheet needs to win. */
+html body[class] {
+  --surface-color: #0b0a10;
+  --surface-rgb: 11, 10, 16;
+  --background-surface-color: transparent;
+  --background-highlight-color: rgb(255 255 255 / 7%);
+  --primary-color: var(--rz-ink);
+  --primary-rgb: 236, 235, 245;
+  --font-primary-color: var(--rz-ink);
+  --secondary-color: var(--rz-ink-2);
+  --secondary-rgb: 169, 166, 189;
+  --font-secondary-color: var(--rz-ink-2);
+  --highlight-color: rgb(255 255 255 / 7%);
+  --highlight-rgb: 30, 28, 40;
+  --link-color: var(--rz-accent);
+  --link-rgb: var(--rz-accent-rgbc);
+  --font-link-color: var(--rz-accent);
+  --link-standard-color: var(--rz-accent);
+  --link-standard-hover-color: var(--rz-accent);
+
+  --button-primary-background-color: var(--rz-ink);
+  --button-primary-font-color: var(--rz-void);
+  --button-primary-active-background-color: var(--rz-ink);
+  --button-primary-selected-background-color: rgb(var(--rz-accent-rgb) / 22%);
+  --button-primary-selected-font-color: var(--rz-accent);
+  --button-primary-selected-active-background-color: rgb(var(--rz-accent-rgb) / 22%);
+  --button-secondary-background-color: rgb(255 255 255 / 7%);
+  --button-secondary-active-background-color: rgb(255 255 255 / 10%);
+  --button-secondary-selected-background-color: rgb(var(--rz-accent-rgb) / 18%);
+  --button-secondary-disabled-background-color: rgb(255 255 255 / 4%);
+  --button-secondary-loading-background-color: rgb(255 255 255 / 7%);
+  --button-tertiary-background-color: transparent;
+  --button-tertiary-active-background-color: rgb(255 255 255 / 8%);
+  --button-tertiary-selected-background-color: transparent;
+
+  --tag-default-background-color: rgb(255 255 255 / 7%);
+  --tag-selected-background-color: var(--rz-accent);
+  --tag-selected-font-color: var(--rz-void);
+
+  --input-default-background-color: rgb(255 255 255 / 5%);
+  --input-placeholder-background-color: rgb(255 255 255 / 5%);
+  --input-focused-background-color: rgb(255 255 255 / 7%);
+  --input-focused-border-color: var(--rz-accent);
+  --input-invalid-background-color: rgb(255 255 255 / 5%);
+}
+
+::selection {
+  background: rgb(var(--rz-accent-rgb) / 35%);
+  color: #fff;
+}
+
+/* ── Scrollbars: a thin capsule ─────────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--rz-ink-rgb) / 14%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--rz-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--rz-accent-rgb) / 55%);
+}
+
+/* ── Surfaces that let the night show through ───────────────────────────────────────────── */
+.l-container.l-content,
+.playControls__bg,
+.playControls__inner,
+.queue__itemWrapper,
+.queueItemView,
+.g-upsell-container,
+.skipControl,
+.shuffleControl,
+.repeatControl,
+.volume__button {
+  background-color: transparent !important;
+}
+
+/* ── Glass panels ───────────────────────────────────────────────────────────────────────── */
+.stream,
+.userMain,
+.userInfoBar,
+.profileHeader,
+.systemPlaylistHero,
+.systemPlaylistDetails,
+.fullListenHero,
+.l-about-rows,
+.l-nav.sc-mt-3x.sc-mb-2x,
+.l-main > .sc-px-2x,
+.l-main.sc-pb-5x,
+.l-fixed-top-one-column > .l-top,
+.l-front-content,
+.l-front-signup-teaser,
+.modular-home-mixed-selection,
+.sidebarModule.g-all-transitions-200-linear,
+.infoStats,
+.userNetwork,
+.conversation,
+.downloadLanding,
+.repostOverlay__container,
+.listenDetails > .commentsList,
+.userDropbar {
+  background-color: var(--rz-glass) !important;
+  background-image: var(--rz-sheen) !important;
+  backdrop-filter: blur(var(--rz-blur)) saturate(1.4) !important;
+  border: 1px solid var(--rz-edge) !important;
+  border-radius: var(--rz-radius) !important;
+  box-shadow: var(--rz-shadow) !important;
+}
+
+.sidebarModule.g-all-transitions-200-linear,
+.infoStats {
+  margin: 0 0 16px !important;
+  padding: 8px 16px !important;
+}
+.collection {
+  padding-inline: 20px !important;
+}
+.l-user-hero.sc-px-2x,
+.l-hero-banner,
+.l-listen-hero {
+  margin-top: 16px !important;
+  border-radius: var(--rz-radius) !important;
+  overflow: hidden !important;
+}
+
+/* Floating things: menus, dialogs, the queue. A heavier glass so text over busy pages reads. */
+.headerMenu,
+.linkMenu,
+.moreActions,
+.dialog,
+.dropdownContent__container,
+.modal__modal,
+.ui-datepicker.ui-widget,
+.gritter-item-wrapper,
+.queue.m-visible,
+.playControls__queue,
+.volume__sliderWrapper {
+  background-color: var(--rz-glass-strong) !important;
+  background-image: var(--rz-sheen) !important;
+  backdrop-filter: blur(calc(var(--rz-blur) + 8px)) saturate(1.5) !important;
+  border: 1px solid var(--rz-edge) !important;
+  border-radius: calc(var(--rz-radius) * 0.8) !important;
+  box-shadow: var(--rz-shadow) !important;
+  overflow: hidden;
+}
+.moreActions__button,
+.linkMenu__item,
+.headerMenu__link {
+  border-radius: var(--rz-pill) !important;
+}
+.dialog__arrow,
+.volume__sliderWrapper::before,
+.volume__sliderWrapper::after,
+.tooltip {
+  display: none !important;
+}
+
+/* ── The header: a floating pill of dark glass ───────────────────────────────────────────
+   SoundCloud's header keeps its 46px (our window buttons are measured against it); the bar
+   itself goes clear and a glass capsule floats inside it, like the play bar's. */
+.header {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.header__inner {
+  position: relative;
+}
+.header__inner::before {
+  content: '';
+  position: absolute;
+  inset: 4px 8px 2px;
+  width: auto !important;
+  height: auto !important;
+  display: block !important;
+  z-index: -1;
+  border-radius: var(--rz-pill);
+  background: rgb(8 7 13 / calc(var(--rz-glass-alpha) + 0.3)) var(--rz-sheen);
+  backdrop-filter: blur(calc(var(--rz-blur) + 6px)) saturate(1.5);
+  border: 1px solid var(--rz-edge);
+  box-shadow:
+    0 8px 30px rgb(0 0 0 / 45%),
+    0 0 calc(var(--rz-glow) * 24px) rgb(var(--rz-accent-rgb) / calc(var(--rz-glow) * 0.18));
+  pointer-events: none;
+}
+.header__middle,
+.header__search {
+  flex: 1 1 auto;
+}
+
+/* Not this app: SoundCloud's own logo, its app and subscription ads, the footer. */
+.header__logo,
+.l-product-banners,
+.mobileApps,
+.l-footer,
+.playControls__panel.m-upsell-styling,
+.header__forArtistsButton,
+.header__upsellWrapper,
+.header__goPlus,
+.header__proUpsell,
+.frontHero__logo,
+.sidebarModule.mobileApps {
+  display: none !important;
+}
+
+/* Page titles: moonlit gradient lettering. */
+.sc-text-h1,
+.l-main h1,
+.modularHome__title,
+.mixedModularHome__title {
+  background: linear-gradient(90deg, var(--rz-ink), var(--rz-accent) 70%, var(--rz-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  letter-spacing: -0.01em;
+}
+
+/* Tiles float up and glow when you point at them. */
+.playableTile__artwork,
+.audibleTile__artwork,
+.sound__coverArt {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.playableTile:hover .playableTile__artwork,
+.audibleTile:hover .audibleTile__artwork {
+  transform: translateY(-3px);
+  box-shadow:
+    0 12px 28px rgb(0 0 0 / 55%),
+    0 0 calc(var(--rz-glow) * 26px) rgb(var(--rz-accent-rgb) / 40%);
+}
+
+/* Search: a capsule that lights up when you type in it. */
+.headerSearch__input,
+input[type='search'] {
+  border-radius: var(--rz-pill) !important;
+  border: 1px solid var(--rz-edge) !important;
+  background-color: rgb(255 255 255 / 6%) !important;
+  padding-inline: 16px 36px !important;
+  transition:
+    border-color 160ms,
+    box-shadow 160ms;
+}
+.headerSearch__input:focus,
+input[type='search']:focus {
+  border-color: var(--rz-accent) !important;
+  box-shadow: 0 0 0 3px rgb(var(--rz-accent-rgb) / 22%) !important;
+  outline: none !important;
+}
+
+/* Home / Feed / Library become capsules; the current one glows. */
+.header__navMenuItem,
+.header__navMenu a {
+  border-radius: var(--rz-pill) !important;
+}
+.header__navMenu a:hover {
+  background-color: rgb(255 255 255 / 7%) !important;
+}
+.header__navMenu .selected,
+.header__navMenu a.selected,
+.header__navMenu a[aria-current='page'] {
+  background-color: rgb(var(--rz-accent-rgb) / 16%) !important;
+  color: var(--rz-accent) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--rz-accent-rgb) / 35%) !important;
+}
+
+/* ── The play bar: the bar itself goes clear, and a glass capsule floats inside it ──────── */
+.playControls__wrapper,
+.playControls__bg {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.playControls__inner {
+  position: relative;
+}
+/* No track, no bar: SoundCloud slides its bar away, but the capsule's shadow and edge still
+   peeked up from the panel's bottom edge. */
+.playControls:not(.m-visible) {
+  visibility: hidden;
+}
+.playControls__inner::before {
+  content: '';
+  position: absolute;
+  inset: 3px 6px;
+  z-index: -1;
+  border-radius: var(--rz-pill);
+  background: rgb(8 7 13 / calc(var(--rz-glass-alpha) + 0.25)) var(--rz-sheen);
+  backdrop-filter: blur(calc(var(--rz-blur) + 6px)) saturate(1.5);
+  border: 1px solid var(--rz-edge);
+  box-shadow:
+    0 -6px 30px rgb(0 0 0 / 45%),
+    0 0 calc(var(--rz-glow) * 28px) rgb(var(--rz-accent-rgb) / calc(var(--rz-glow) * 0.2));
+  pointer-events: none;
+}
+.playControls__elements {
+  padding-inline: 22px !important;
+}
+
+/* The progress line: a glowing thread, accent to second accent. */
+.playbackTimeline__progressBackground {
+  background-color: rgb(var(--rz-ink-rgb) / 14%) !important;
+  border-radius: var(--rz-pill) !important;
+}
+.playbackTimeline__progressBar {
+  background: linear-gradient(90deg, var(--rz-accent-2), var(--rz-accent)) !important;
+  border-radius: var(--rz-pill) !important;
+  box-shadow: 0 0 calc(var(--rz-glow) * 12px) rgb(var(--rz-accent-rgb) / 70%) !important;
+}
+.playbackTimeline__progressHandle {
+  background-color: #fff !important;
+  border: 2px solid var(--rz-accent) !important;
+  box-shadow: 0 0 calc(var(--rz-glow) * 14px) var(--rz-accent) !important;
+}
+.volume__sliderProgress {
+  background-color: var(--rz-accent) !important;
+}
+.volume__sliderHandle {
+  background-color: #fff !important;
+  border-color: var(--rz-accent) !important;
+}
+
+/* The small artwork in the play bar, and every tile: soft corners. */
+.playbackSoundBadge__avatar,
+.playbackSoundBadge__avatar .image,
+.sound__coverArt,
+.sound__artwork,
+.playableTile__artwork,
+.playableTile__image,
+.image__full,
+.sc-artwork,
+.audibleTile__artwork {
+  border-radius: calc(var(--rz-radius) * 0.6) !important;
+}
+.userBadgeListItem__image .sc-artwork,
+.userAvatarBadge__avatar .sc-artwork,
+.sc-artwork.sc-artwork-placeholder-user,
+.image.m-user,
+.userAvatar .sc-artwork {
+  border-radius: 50% !important;
+}
+
+/* ── Search's filters: capsules, the chosen one in the accent ──────────────────────────────── */
+.searchOptions__navigationItem {
+  border-radius: var(--rz-pill) !important;
+  transition: background-color 140ms;
+}
+.searchOptions__navigationItem:hover {
+  background: rgb(var(--rz-accent-rgb) / 10%) !important;
+}
+.searchOptions__navigationItem.active {
+  background: rgb(var(--rz-accent-rgb) / 18%) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--rz-accent-rgb) / 45%);
+}
+.searchOptions__navigationItem.active .searchOptions__navigationLink {
+  color: var(--rz-ink) !important;
+}
+
+/* ── Capsule buttons ────────────────────────────────────────────────────────────────────── */
+.sc-button,
+.sc-button-medium,
+.sc-button-small,
+.sc-button-large {
+  border-radius: var(--rz-pill) !important;
+  border: 1px solid var(--rz-edge) !important;
+  transition:
+    background-color 140ms,
+    box-shadow 140ms,
+    color 140ms !important;
+}
+.sc-button:not(.sc-button-play):not(.sc-button-pause):hover {
+  background-color: rgb(255 255 255 / 9%) !important;
+  border-color: rgb(var(--rz-accent-rgb) / 40%) !important;
+}
+/* "On" must stay visible: liked, followed, reposted glow in the accent. */
+.sc-button.sc-button-selected,
+.sc-button-selected {
+  color: var(--rz-accent) !important;
+  border-color: rgb(var(--rz-accent-rgb) / 55%) !important;
+  background-color: rgb(var(--rz-accent-rgb) / 14%) !important;
+  box-shadow: 0 0 calc(var(--rz-glow) * 14px) rgb(var(--rz-accent-rgb) / 30%) !important;
+}
+.sc-button-cta,
+.sc-button-primary:not(.sc-button-selected) {
+  background: linear-gradient(135deg, var(--rz-accent), var(--rz-accent-2)) !important;
+  color: var(--rz-void) !important;
+  border-color: transparent !important;
+}
+
+/* Play buttons stay round and solid, glowing in the accent. The triangle is drawn in the page
+   colour, so the accent behind it keeps it visible. */
+.sc-button-play,
+.sc-button-pause,
+.playButton,
+.heroPlayButton {
+  border-radius: 50% !important;
+  background-color: var(--rz-accent) !important;
+  border-color: transparent !important;
+  color: var(--rz-void) !important;
+  box-shadow: 0 0 calc(var(--rz-glow) * 22px) rgb(var(--rz-accent-rgb) / 55%) !important;
+}
+
+/* Tags and chips. */
+.sc-tag,
+.sc-tag-small,
+.tileGallery__sliderButton,
+.readMoreTile__countWrapper,
+.sc-pill {
+  border-radius: var(--rz-pill) !important;
+  background-color: rgb(255 255 255 / 7%) !important;
+  border: 1px solid var(--rz-edge) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+/* Inputs. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+textarea,
+select,
+.tokenInput__wrapper,
+.textfield__input {
+  border-radius: calc(var(--rz-radius) * 0.7) !important;
+  border: 1px solid var(--rz-edge) !important;
+  background-color: rgb(255 255 255 / 5%) !important;
+}
+.tokenInput__inputContainer > input,
+input#tokenInput__tags {
+  border: none !important;
+  background: transparent !important;
+}
+input:focus,
+textarea:focus {
+  border-color: var(--rz-accent) !important;
+  box-shadow: 0 0 0 3px rgb(var(--rz-accent-rgb) / 20%) !important;
+}
+
+/* Lists: a row you point at lifts into a faint capsule. */
+.soundList__item,
+.trackList__item,
+.queueItemView,
+.compactTrackList__item,
+.systemPlaylistTrackList__item {
+  border-radius: calc(var(--rz-radius) * 0.6) !important;
+  transition: background-color 140ms;
+}
+.trackList__item:hover,
+.compactTrackList__item:hover,
+.systemPlaylistTrackList__item:hover,
+.queueItemView:hover,
+.trackItem.hover {
+  background-color: rgb(var(--rz-accent-rgb) / 8%) !important;
+}
+.queueItemView.m-active,
+.trackItem.active,
+.compactTrackList__item.active {
+  background-color: rgb(var(--rz-accent-rgb) / 14%) !important;
+  box-shadow: inset 3px 0 0 var(--rz-accent) !important;
+}
+
+/* The waveform: what has played is the accent. */
+.waveform__layer.waveform__scene canvas {
+  filter: none;
+}
+
+/* Headings get a soft moonlight. */
+.sc-text-h1,
+.sc-text-h2,
+.soundTitle__title,
+.profileHeaderInfo__userName {
+  text-shadow: 0 0 calc(var(--rz-glow) * 18px) rgb(var(--rz-accent-rgb) / 25%);
+}
+
+/* Toasts ("Added to likes"), as a small glass capsule. */
+.gritter-item-wrapper,
+.announcement {
+  border-radius: var(--rz-pill) !important;
+}
+
+/* Upsells and spotlights that only add noise over a dark page. */
+.spotlight,
+.sidebarModule__webiEmbeddedModule,
+.creatorSubscriptionsButton:not(.header__right *),
+iframe.velvetCakeIframe {
+  display: none !important;
+}
+
+/* @target chrome */
+:root {
+  --bsc-bg-primary: #07070b;
+  --bsc-bg-secondary: #121119;
+  --bsc-bg-hover: rgb(180 140 255 / 12%);
+  --bsc-text-primary: #ecebf5;
+  --bsc-text-secondary: #a9a6bd;
+  --bsc-text-disabled: #55536a;
+  --bsc-border: rgb(236 235 245 / 10%);
+  --bsc-accent: #b48cff;
+  --bsc-focus: #b48cff;
+  --bsc-header-bg: #050507;
+  --bsc-page-bg: #07070b;
+  --bsc-radius: 999px;
+  --bsc-radius-card: 13px;
+}

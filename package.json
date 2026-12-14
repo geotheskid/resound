@@ -1,13 +1,14 @@
 {
-  "name": "bettersoundcloud",
-  "version": "0.9.0",
-  "description": "BetterSoundCloud — a desktop client for SoundCloud",
+  "name": "resound",
+  "version": "0.9.1",
+  "description": "ReSound — a glassy, Re:Zero-themed SoundCloud client, built on BetterSoundCloud",
+  "desktopName": "resound.desktop",
   "author": {
     "name": "AlirezaKJ",
     "email": "akarimijafari@gmail.com"
   },
   "license": "MIT",
-  "repository": "https://github.com/AlirezaKJ/BetterSoundCloud",
+  "repository": "https://github.com/geotheskid/resound",
   "type": "module",
   "main": "./out/main/index.js",
   "engines": {

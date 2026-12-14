@@ -220,7 +220,7 @@
     {/if}
     <p
       class="credit"
-      title="Looked up on lrclib.net, a free lyrics database. BetterSoundCloud sends it the track’s title, artist and length, and only while this pane is open."
+      title="Looked up on lrclib.net, a free lyrics database. ReSound sends it the track’s title, artist and length, and only while this pane is open."
     >
       From LRCLIB{credit ? ` · ${credit}` : ''}
     </p>

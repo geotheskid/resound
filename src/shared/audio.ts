@@ -283,7 +283,7 @@ export function describeAudioStop(reason: AudioStopReason, detail = ''): string 
   const tryAgain = 'Turn this plugin off and on to try again.'
   switch (reason) {
     case 'safe-mode':
-      return 'Off while BetterSoundCloud runs in safe mode. SoundCloud plays as normal.'
+      return 'Off while ReSound runs in safe mode. SoundCloud plays as normal.'
     case 'capture-failed':
       return `Couldn’t take SoundCloud’s sound${detail ? ` (${detail})` : ''}, so SoundCloud plays as normal. ${tryAgain}`
     case 'pitch-failed':

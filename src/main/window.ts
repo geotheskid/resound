@@ -39,6 +39,10 @@ import type { Identity } from '@shared/identity'
 import type { ContextMenuRequest } from '@shared/context-menu'
 import { CH } from '@shared/ipc'
 import type { NavState, WindowState } from '@shared/ipc'
+import { sidebarWidth } from '@shared/sidebar'
+
+/** The sidebar at its narrowest: icons only. */
+const SIDEBAR_ICONS_WIDTH = sidebarWidth('icons')
 
 export const HEADER_HEIGHT = 32
 
@@ -79,7 +83,7 @@ export type Shell = {
   onboarding: WebContentsView | null
   /**
    * The window buttons drawn over SoundCloud's own header. Exists only while the
-   * BetterSoundCloud bar is hidden. See `setContentAppearance`.
+   * ReSound bar is hidden. See `setContentAppearance`.
    */
   embedded: WebContentsView | null
   /** True while the 32px bar is hidden and SoundCloud owns the whole window. */
@@ -128,6 +132,33 @@ export type Shell = {
    * Exists only while open (`toggleLyrics`); what it shows comes from main/lyrics.ts.
    */
   lyrics: WebContentsView | null
+  /**
+   * Our navigation rail at the left (renderer/sidebar), while `appearance.sidebar` is not off.
+   * Over SoundCloud's page, which leaves room for it with CSS (`sidebarReserve`), and under every
+   * other view of ours, so menus, Settings and the showcase still cover it.
+   */
+  sidebar: WebContentsView | null
+  /** `appearance.sidebar`: 'labels', 'icons' or 'off'. */
+  sidebarStyle: string
+  /** The Zoom setting, as a factor. The page is shown smaller than this when it would not fit. */
+  userZoom: number
+  /** The black frame behind everything (see createShell). */
+  frame: WebContentsView
+  /** Where SoundCloud's page starts, in window pixels: the sidebar's width while it shows. */
+  pageX: number
+  /**
+   * Where SoundCloud's page sits, in window pixels: a rounded panel inside the window's black
+   * frame (FRAME_GAP all round, the sidebar on its left). Every view over the page is placed
+   * against this, never the window's edges, so none can drift off the panel. Set by layout().
+   */
+  page: { x: number; y: number; width: number; height: number }
+  /**
+   * The curtains (renderer/curtain): made with the window and kept hidden, so they can start
+   * moving the moment the window folds into the pill or comes back. Shown on top of every view.
+   */
+  curtain: WebContentsView | null
+  /** Called when the curtains have finished moving (`curtainDone`). */
+  curtainDone: (() => void) | null
   /**
    * The Visualizer's view of its own (§22): what is heard, over SoundCloud's page area between its
    * header and play bar. Exists only while open (`toggleVisualView`), and can be opened only while
@@ -188,6 +219,8 @@ export type Shell = {
   /** Selected theme id. Held here for the same reason as `fullWidthLayout`: the reload
    *  handler re-injects the stylesheet and needs to know what to put in it. */
   theme: string
+  /** The Re:Zero themes' tuning variables (capsuleCss), or empty. Held like `theme`. */
+  capsule: string
   /** Whether the Minimal navigation switch is on. Held for the reload handler, like `theme`. */
   minimalNavigation: boolean
   /**
@@ -297,27 +330,42 @@ function playerButtonsWidth(shell: Shell): number {
   return PLAYER_BUTTONS_WIDTH + (shell.visualViewAvailable ? PLAYER_BUTTON_STEP : 0)
 }
 
-export function createShell(identity: Identity): Shell {
+export function createShell(identity: Identity, options: { hidden?: boolean } = {}): Shell {
   // `fullScreen: false`: full screen is only ever the showcase's, which is gone on the next
   // launch. Left at the library's default, quitting with the showcase open relaunched the app
   // full screen with nothing in it but SoundCloud.
   const state = windowStateKeeper({ defaultWidth: 1366, defaultHeight: 768, fullScreen: false })
 
-  const window = new BaseWindow({
-    x: state.x,
-    y: state.y,
+  // Never larger than the screen can hold with room round it. A window asked for at the default
+  // 1366×768 on a 1366×768 screen was shrunk by Hyprland as it appeared, and Electron never heard:
+  // it laid out for 1366 while 1092 showed, and the page ran off the right edge (2026-12-14).
+  const area = screen.getDisplayMatching({
+    x: state.x ?? 0,
+    y: state.y ?? 0,
     width: state.width,
-    height: state.height,
-    // The same number as MIN_EMBED_WIDTH, whose doc comment asserts they are equal.
-    minWidth: MIN_EMBED_WIDTH,
+    height: state.height
+  }).workArea
+  const width = Math.min(state.width, Math.round(area.width * 0.85))
+  const height = Math.min(state.height, Math.round(area.height * 0.88))
+  const resized = width !== state.width || height !== state.height
+  const window = new BaseWindow({
+    // Centred again when it had to shrink, or its old corner could put it off the screen.
+    x: resized ? Math.round(area.x + (area.width - width) / 2) : state.x,
+    y: resized ? Math.round(area.y + (area.height - height) / 2) : state.y,
+    width,
+    height,
+    // MIN_EMBED_WIDTH for SoundCloud's page, plus the sidebar at its narrowest (icons only), so
+    // the page never gets less than its own header needs.
+    minWidth: MIN_EMBED_WIDTH + SIDEBAR_ICONS_WIDTH,
     minHeight: 600,
     frame: process.platform === 'darwin',
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 12, y: 9 } }
       : {}),
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121212' : '#f2f2f2',
-    title: 'BetterSoundCloud'
+    // The frame round the page panel and the sidebar: ReSound's black, in either mode.
+    backgroundColor: FRAME_COLOUR,
+    title: '#1 Skids ReSound'
   })
 
   const header = new WebContentsView({
@@ -351,6 +399,21 @@ export function createShell(identity: Identity): Shell {
   routeNewWindowsToBrowser(content.webContents)
   routeNewWindowsToBrowser(header.webContents)
 
+  // The black frame round the page panel and the rail. A view of its own, at the bottom of the
+  // stack: on Wayland the window's background colour is not painted (measured 2026-12-14: the
+  // desktop showed through the frame), but a view's is.
+  const frame = new WebContentsView({
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      devTools: false
+    }
+  })
+  frame.setBackgroundColor(FRAME_COLOUR)
+  void frame.webContents.loadURL('about:blank')
+  window.contentView.addChildView(frame)
   window.contentView.addChildView(content)
   window.contentView.addChildView(header)
   themeChromeView(header, 'header')
@@ -374,6 +437,14 @@ export function createShell(identity: Identity): Shell {
     contextMenuRequest: null,
     status: null,
     lyrics: null,
+    sidebar: null,
+    sidebarStyle: 'off',
+    pageX: 0,
+    frame,
+    page: { x: 0, y: 0, width: 0, height: 0 },
+    userZoom: 1,
+    curtain: null,
+    curtainDone: null,
     visualView: null,
     visualViewAvailable: false,
     visualBackdrop: null,
@@ -408,6 +479,7 @@ export function createShell(identity: Identity): Shell {
     pictureGeneration: 0,
     fullWidthLayout: false,
     theme: NO_THEME,
+    capsule: '',
     minimalNavigation: false,
     identity,
     layout: () => {}
@@ -415,6 +487,9 @@ export function createShell(identity: Identity): Shell {
 
   const layout = (): void => {
     const { width, height } = window.getContentBounds()
+    // First, since everything below is measured in the page's CSS pixels.
+    const zoomChanged = fitPageZoom(shell, width)
+    shell.frame.setBounds({ x: 0, y: 0, width, height })
 
     // This function is the ONLY place that decides how narrow is too narrow. Three booleans
     // come out of one width, and the stylesheet is re-injected below whenever any of them
@@ -481,15 +556,39 @@ export function createShell(identity: Identity): Shell {
     // back is still instant and reloads nothing.
     header.setVisible(barShows)
     header.setBounds({ x: 0, y: 0, width, height: barShows ? HEADER_HEIGHT : 0 })
-    content.setBounds({ x: 0, y: strip, width, height: height - strip })
+    // The rail stands on SoundCloud's page at its left edge, from the top of the page down to
+    // its player bar (to the bottom while no track has brought that bar up). It goes with the page.
+    // SoundCloud's page is moved to the right of it rather than padded: SoundCloud then lays out
+    // for the room it really has, instead of a fixed-width column overflowing the window.
+    const pageX = shell.sidebar && !pageHidden ? sidebarWidth(sidebarStyleAt(shell, width)) : 0
+    shell.pageX = pageX
+    if (shell.sidebar) {
+      shell.sidebar.setVisible(!pageHidden)
+      shell.sidebar.setBounds({ x: 0, y: strip, width: pageX, height: height - strip })
+    }
+    // The page: a rounded panel in the frame, beside the rail (whose own margin is the gap).
+    const pageLeft = pageX > 0 ? pageX : FRAME_GAP
+    const page = {
+      x: pageLeft,
+      y: strip + FRAME_GAP,
+      width: Math.max(0, width - pageLeft - FRAME_GAP),
+      height: Math.max(0, height - strip - 2 * FRAME_GAP)
+    }
+    shell.page = page
+    content.setBounds(page)
+    content.setBorderRadius(PAGE_RADIUS)
     // Settings and the welcome only exist while open, so check before resizing them. Always
     // under our bar.
     if (shell.settings) fitBelowHeader(window, shell.settings, HEADER_HEIGHT)
     if (shell.onboarding) fitBelowHeader(window, shell.onboarding, HEADER_HEIGHT)
     // The menu view is attached after the shell is built, so it too can be absent here.
-    if (shell.contextMenu) fitBelowHeader(window, shell.contextMenu, strip)
-    // The page-status view covers exactly what SoundCloud's page does.
-    if (shell.status) fitBelowHeader(window, shell.status, strip)
+    // Exactly over SoundCloud's page: the menu is placed by the page's own coordinates.
+    if (shell.contextMenu) shell.contextMenu.setBounds(page)
+    // The page-status view covers exactly what SoundCloud's page does, corners and all.
+    if (shell.status) {
+      shell.status.setBounds(page)
+      shell.status.setBorderRadius(PAGE_RADIUS)
+    }
     if (shell.embedded) {
       // With the header hidden until pointed at, our window buttons hide and come back with it.
       // Under Settings or the welcome, our own bar has the window buttons.
@@ -505,8 +604,9 @@ export function createShell(identity: Identity): Shell {
     // reservation from the new zoom factor while nothing recomputed the overlay's height, so
     // the two disagreed by construction.
     if (shell.player) {
-      // Hidden while the page is, for the same reason as the header overlay above.
-      shell.player.setVisible(!pageHidden)
+      // Hidden while the page is, for the same reason as the header overlay above, and while no
+      // track has brought SoundCloud's play bar up: its buttons floated over the page without it.
+      shell.player.setVisible(!pageHidden && shell.trackLoaded)
       fitOverPlayControls(shell)
     }
     // The pointer is watched only while the strip is in place and the window focused; when it is
@@ -519,10 +619,11 @@ export function createShell(identity: Identity): Shell {
       shell.visualStrip.setVisible(visible)
       // On the top edge of SoundCloud's bar, across the page; beside the lyrics pane, not under it.
       const barHeight = Math.round(PLAY_CONTROLS_HEIGHT * content.webContents.getZoomFactor())
+      const pageRight = page.x + page.width
       const bounds = {
-        x: 0,
-        y: height - barHeight - VISUAL_STRIP_HEIGHT,
-        width: shell.lyrics ? width - lyricsPaneWidth(width) : width,
+        x: page.x,
+        y: page.y + page.height - barHeight - VISUAL_STRIP_HEIGHT,
+        width: (shell.lyrics ? pageRight - lyricsPaneWidth(width) : pageRight) - page.x,
         height: VISUAL_STRIP_HEIGHT
       }
       shell.visualStrip.setBounds(bounds)
@@ -535,12 +636,12 @@ export function createShell(identity: Identity): Shell {
     // The lyrics pane sits on SoundCloud's page, so it goes with the page too.
     if (shell.lyrics) {
       shell.lyrics.setVisible(!pageHidden)
-      fitLyricsPane(shell, strip)
+      fitLyricsPane(shell)
     }
     // The Visualizer's view of its own stands in for SoundCloud's page, so it goes with it too.
     if (shell.visualView) {
       shell.visualView.setVisible(!pageHidden)
-      fitVisualView(shell, strip)
+      fitVisualView(shell)
     }
     // Behind the page: SoundCloud's page area exactly, under it. Drawn while a track is loaded and
     // the page is there to be seen through, not under the showcase, Settings or the welcome.
@@ -558,16 +659,21 @@ export function createShell(identity: Identity): Shell {
     const backdropListening = shell.visualBackdrop !== null && shell.trackLoaded && !pageHidden
     if (shell.visualBackdrop) {
       shell.visualBackdrop.setVisible(backdropDrawn)
-      shell.visualBackdrop.setBounds({ x: 0, y: strip, width, height: height - strip })
+      shell.visualBackdrop.setBounds(page)
+      shell.visualBackdrop.setBorderRadius(PAGE_RADIUS)
     }
     const visualViewDrawn =
       shell.visualView !== null && !pageHidden && !shell.showcase && !ourPageOpen
     // The showcase covers everything, our own bar included.
     if (shell.showcase) shell.showcase.setBounds({ x: 0, y: 0, width, height })
+    // The curtains cover the whole window, our bar included.
+    if (shell.curtain) shell.curtain.setBounds({ x: 0, y: 0, width, height })
 
     // The page makes room for the strip, and stops when it goes. The engine listens for it only
     // while it is drawn; this is a no-op unless that changed.
-    if (visualStripFlipped) void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
+    if (visualStripFlipped || zoomChanged) {
+      void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
+    }
     setVisualPlaceShown('strip', visualStripDrawn)
     setVisualPlaceShown('view', visualViewDrawn)
     setVisualPlaceShown('backdrop', backdropListening)
@@ -613,13 +719,16 @@ export function createShell(identity: Identity): Shell {
     attachDiagnostics(content)
   }
 
-  showWhenChromeIsReady(window, header)
+  // Launched as the pill, the window waits hidden (SoundCloud loads and plays in it all the same)
+  // until the pill's expand button or the tray opens it.
+  if (!options.hidden) showWhenChromeIsReady(window, header)
 
   // electron-window-state is typed against BrowserWindow, but it only calls getBounds,
   // isMaximized, isFullScreen and on(), all of which BaseWindow has. The cast is safe;
   // there is no BaseWindow-aware version of the package.
   state.manage(window as unknown as BrowserWindow)
 
+  makeCurtain(shell)
   return shell
 }
 
@@ -831,21 +940,22 @@ export function closeOnboarding(shell: Shell): void {
  */
 function pageCssWidth(shell: Shell): number {
   const { width } = shell.window.getContentBounds()
-  return width / shell.content.webContents.getZoomFactor()
+  return pagePixelWidth(shell, width) / shell.content.webContents.getZoomFactor()
 }
 
 function fitOverSoundCloudHeader(shell: Shell, showing: boolean): void {
   const view = shell.embedded
   if (!view) return
 
-  const { width } = shell.window.getContentBounds()
+  const { page } = shell
   // The content view is zoomable, so SoundCloud's 46 CSS px header occupies 46 * zoom
-  // window pixels. Our overlay is not zoomed, so it has to follow.
+  // window pixels. Our overlay is not zoomed, so it has to follow. At the page's top right.
   const zoom = shell.content.webContents.getZoomFactor()
+  void showing
 
   view.setBounds({
-    x: Math.round(width - EMBEDDED_WIDTH),
-    y: showing ? 0 : HEADER_HEIGHT,
+    x: Math.round(page.x + page.width - EMBEDDED_WIDTH),
+    y: page.y,
     width: EMBEDDED_WIDTH,
     height: Math.round(SC_HEADER_HEIGHT * zoom)
   })
@@ -896,12 +1006,13 @@ async function applyContentCss(shell: Shell, fullWidth: boolean, theme: string):
         reserve,
         nativeControlsReserve: process.platform === 'darwin' ? Math.ceil(80 / zoom) : 0,
         palette: mode ? soundCloudPaletteCss(mode) : '',
-        theme: selected ? contentCssOf(selected.sections) : '',
+        theme: selected ? shell.capsule + contentCssOf(selected.sections) : '',
         minimalNavigation: shell.minimalNavigation ? minimalNavigationCss() : '',
         background: shell.background ? backgroundCss(shell.background) : '',
         autoHideHeader: shell.autoHideHeader,
         glass: seeThrough(shell) ? glassCss() : '',
         playerReserve,
+        cleanPage: shell.sidebar !== null,
         stripReserve,
         compactHeader,
         fitHeader
@@ -1003,9 +1114,13 @@ export function setContentAppearance(
     hideMenuBar: boolean
     fullWidth: boolean
     theme: string
+    /** The Re:Zero themes' `--rz-*` tuning (capsuleCss), or empty. Goes in front of the theme. */
+    capsule?: string
     minimalNavigation: boolean
     background: BackgroundOptions | null
     playerButtons: boolean
+    /** `appearance.sidebar`: 'labels', 'icons' or 'off'. */
+    sidebar?: string
     /** The glass tint (0xAARRGGBB, `glassTint`) while the Glass setting is on, else null. */
     glass: number | null
     /** "Hide the top bar until you point at it". */
@@ -1016,6 +1131,7 @@ export function setContentAppearance(
   setAutoHideHeader(shell, options.autoHideHeader)
   shell.fullWidthLayout = options.fullWidth
   shell.theme = options.theme
+  shell.capsule = options.capsule ?? ''
   shell.minimalNavigation = options.minimalNavigation
   shell.background = options.background
   shell.hideMenuBar = options.hideMenuBar
@@ -1033,6 +1149,7 @@ export function setContentAppearance(
   // way back, so the two states are one thing, not two settings that could disagree.
   setEmbedded(shell, options.hideMenuBar)
   setPlayerButtons(shell, options.playerButtons)
+  setSidebar(shell, options.sidebar ?? 'off')
   shell.layout()
   void applyContentCss(shell, options.fullWidth, options.theme)
 }
@@ -1078,11 +1195,13 @@ function seeThrough(shell: Shell): boolean {
  * page that is dark whatever SoundCloud's setting (`pageMode`). Otherwise, as the app's scheme is.
  */
 function setSeeThroughColours(shell: Shell): void {
+  // The window is the black frame round the page panel and the sidebar (FRAME_GAP).
   const solid = nativeTheme.shouldUseDarkColors ? '#121212' : '#f2f2f2'
   const clear = '#00000000'
-  shell.window.setBackgroundColor(
-    shell.glass ? clear : shell.visualBackdrop ? '#121212' : solid
-  )
+  shell.window.setBackgroundColor(shell.glass ? clear : FRAME_COLOUR)
+  if (!shell.frame.webContents.isDestroyed()) {
+    shell.frame.setBackgroundColor(shell.glass ? clear : FRAME_COLOUR)
+  }
   if (!shell.header.webContents.isDestroyed())
     shell.header.setBackgroundColor(shell.glass ? clear : solid)
   if (!shell.content.webContents.isDestroyed())
@@ -1250,14 +1369,14 @@ function fitOverPlayControls(shell: Shell): void {
   const view = shell.player
   if (!view) return
 
-  const { width, height } = shell.window.getContentBounds()
+  const { page } = shell
   const zoom = shell.content.webContents.getZoomFactor()
   const barHeight = Math.round(PLAY_CONTROLS_HEIGHT * zoom)
 
   const buttonsWidth = playerButtonsWidth(shell)
   const bounds = {
-    x: Math.round(width - buttonsWidth),
-    y: height - barHeight,
+    x: Math.round(page.x + page.width - buttonsWidth),
+    y: page.y + page.height - barHeight,
     width: buttonsWidth,
     height: barHeight
   }
@@ -1274,8 +1393,188 @@ function fitOverPlayControls(shell: Shell): void {
  * Deliberately a separate switch from `setEmbedded`. The header overlay exists exactly while
  * our own bar is hidden — the two are one state, because that overlay carries the only way
  * back. These buttons are not part of that: they are their own setting, and they stay put
- * whether the BetterSoundCloud bar is showing or not.
+ * whether the ReSound bar is showing or not.
  */
+/**
+ * The narrowest SoundCloud's page lays out without scrolling sideways, in its CSS pixels: its
+ * play bar will not go below 960 (measured 2026-12-14), plus room for its header's ends.
+ */
+const PAGE_FIT_CSS_WIDTH = 1000
+
+/** ReSound's black: the frame, and the capsule theme's page. */
+const FRAME_COLOUR = '#050507'
+/** The black frame round the page, in window pixels; the sidebar's rail keeps the same margin. */
+const FRAME_GAP = 10
+/** The page panel's corners: the window's own rounding less the frame, so the two curves nest. */
+const PAGE_RADIUS = 22
+
+/** How wide SoundCloud's page panel is in a window this wide (layout()'s `page.width`). */
+function pagePixelWidth(shell: Shell, width: number): number {
+  const sidebar = shell.sidebar ? sidebarWidth(sidebarStyleAt(shell, width)) : 0
+  return width - (sidebar > 0 ? sidebar : FRAME_GAP) - FRAME_GAP
+}
+
+/** Set the Zoom setting's factor; the page then shows at it, or smaller where it would not fit. */
+export function setPageZoom(shell: Shell, factor: number): void {
+  shell.userZoom = factor
+  shell.layout()
+}
+
+/**
+ * Show SoundCloud's page at the Zoom setting, or smaller when the window cannot hold it: a tiling
+ * window manager (Hyprland) gives the window less than its minimum width, and the page then ran
+ * off its right edge, with the window buttons out of sight. In 5% steps, so dragging the window's
+ * edge does not rebuild the page's stylesheet on every pixel. Answers whether it changed.
+ */
+function fitPageZoom(shell: Shell, width: number): boolean {
+  const fit = Math.floor((pagePixelWidth(shell, width) / PAGE_FIT_CSS_WIDTH) * 20) / 20
+  const zoom = Math.max(0.5, Math.min(shell.userZoom, fit))
+  const { webContents } = shell.content
+  if (webContents.isDestroyed() || Math.abs(webContents.getZoomFactor() - zoom) < 0.001) {
+    return false
+  }
+  webContents.setZoomFactor(zoom)
+  return true
+}
+
+/**
+ * The sidebar's style at this window width: names give way to icons below 1100 window pixels,
+ * so SoundCloud's page always keeps room for its own header.
+ */
+function sidebarStyleAt(shell: Shell, width: number): string {
+  return shell.sidebarStyle === 'labels' && width < 1100 ? 'icons' : shell.sidebarStyle
+}
+
+/** Make the curtain view, hidden, once per window. */
+function makeCurtain(shell: Shell): void {
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/chrome.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      devTools: isDev
+    }
+  })
+  hardenSession(view.webContents.session, shell.identity)
+  routeNewWindowsToBrowser(view.webContents)
+  view.setBackgroundColor('#00000000')
+  themeChromeView(view, 'header')
+  view.setVisible(false)
+  shell.curtain = view
+  shell.window.contentView.addChildView(view)
+  void view.webContents.loadURL(rendererUrl('curtain'))
+}
+
+/** Close the curtains at once, with no movement: the window is about to be shown behind them. */
+export function coverWithCurtain(shell: Shell): void {
+  const view = shell.curtain
+  if (!view || view.webContents.isDestroyed() || view.webContents.isLoading()) return
+  shell.window.contentView.addChildView(view) // to the top
+  shell.layout()
+  view.setVisible(true)
+  view.webContents.send(CH.curtainPlay, 'cover')
+}
+
+/**
+ * Move the curtains, and resolve once they are still: `close` meets them in the middle, `open`
+ * parts them and then takes the view away. Never waits more than a second, whatever the view does.
+ */
+export function playCurtain(shell: Shell, mode: 'open' | 'close'): Promise<void> {
+  const view = shell.curtain
+  if (!view || view.webContents.isDestroyed() || view.webContents.isLoading()) {
+    return Promise.resolve()
+  }
+  shell.curtainDone?.()
+  shell.window.contentView.addChildView(view)
+  shell.layout()
+  view.setVisible(true)
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      clearTimeout(backstop)
+      if (shell.curtainDone === finish) shell.curtainDone = null
+      if (mode === 'open' && !view.webContents.isDestroyed()) view.setVisible(false)
+      resolve()
+    }
+    const backstop = setTimeout(finish, 1200)
+    shell.curtainDone = finish
+    view.webContents.send(CH.curtainPlay, mode)
+  })
+}
+
+/** Take the curtains away at once (the window was hidden behind them). */
+export function clearCurtain(shell: Shell): void {
+  if (shell.curtain && !shell.curtain.webContents.isDestroyed()) shell.curtain.setVisible(false)
+}
+
+/** SoundCloud's path, for the sidebar; '' for anything that is not SoundCloud. */
+function pagePath(url: string): string {
+  try {
+    const parsed = new URL(url)
+    return parsed.hostname === 'soundcloud.com' ? parsed.pathname : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The sidebar (renderer/sidebar): made, resized or taken away to follow `appearance.sidebar`.
+ * It goes in right above SoundCloud's page, under every other view of ours.
+ */
+function setSidebar(shell: Shell, style: string): void {
+  const wanted = sidebarWidth(style) > 0
+  const changed = style !== shell.sidebarStyle
+  shell.sidebarStyle = wanted ? style : 'off'
+  if (!wanted) {
+    const view = shell.sidebar
+    shell.sidebar = null
+    if (view) {
+      shell.window.contentView.removeChildView(view)
+      view.webContents.close()
+    }
+    return
+  }
+  if (shell.sidebar) {
+    if (changed) shell.layout()
+    return
+  }
+
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/chrome.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      devTools: isDev
+    }
+  })
+  hardenSession(view.webContents.session, shell.identity)
+  routeNewWindowsToBrowser(view.webContents)
+  // Transparent: the pill floats over the page's own night sky.
+  view.setBackgroundColor('#00000000')
+  themeChromeView(view, 'header')
+
+  shell.sidebar = view
+  const children = shell.window.contentView.children
+  const index = children.indexOf(shell.content) + 1
+  shell.window.contentView.addChildView(view, index > 0 ? index : undefined)
+  // Tell it where SoundCloud's page is as soon as it can listen.
+  view.webContents.once('did-finish-load', () => {
+    if (view.webContents.isDestroyed()) return
+    const content = shell.content.webContents
+    view.webContents.send(CH.navStateChanged, {
+      canGoBack: content.navigationHistory.canGoBack(),
+      canGoForward: content.navigationHistory.canGoForward(),
+      loading: content.isLoadingMainFrame(),
+      path: pagePath(content.getURL())
+    } satisfies NavState)
+  })
+  if (isDev) enableDevToolsShortcut(view)
+  void view.webContents.loadURL(rendererUrl('sidebar'))
+}
+
 function setPlayerButtons(shell: Shell, enabled: boolean): void {
   if (enabled === !!shell.player) return
 
@@ -1475,8 +1774,8 @@ function makeOrRemoveVisualBackdrop(shell: Shell, want: boolean): void {
   view.setBackgroundColor('#00000000')
   view.setVisible(false)
   shell.visualBackdrop = view
-  // The bottom of the window, under SoundCloud's page: the page takes every click and scroll.
-  shell.window.contentView.addChildView(view, 0)
+  // Under SoundCloud's page, just above the frame: the page takes every click and scroll.
+  shell.window.contentView.addChildView(view, 1)
   shell.layout()
 
   if (isDev) enableDevToolsShortcut(view)
@@ -1617,18 +1916,20 @@ export function setVisualViewAvailable(shell: Shell, available: boolean): void {
 }
 
 /** Under SoundCloud's header, above its play bar, beside the lyrics pane while that is open. */
-function fitVisualView(shell: Shell, strip: number): void {
+function fitVisualView(shell: Shell): void {
   const view = shell.visualView
   if (!view) return
-  const { width, height } = shell.window.getContentBounds()
+  const { width } = shell.window.getContentBounds()
+  const { page } = shell
   const zoom = shell.content.webContents.getZoomFactor()
-  const top = strip + Math.round(SC_HEADER_HEIGHT * zoom)
-  const bottom = Math.round(PLAY_CONTROLS_HEIGHT * zoom)
+  const top = page.y + Math.round(SC_HEADER_HEIGHT * zoom)
+  const bottom = page.y + page.height - Math.round(PLAY_CONTROLS_HEIGHT * zoom)
+  const right = page.x + page.width
   view.setBounds({
-    x: 0,
+    x: page.x,
     y: top,
-    width: shell.lyrics ? width - lyricsPaneWidth(width) : width,
-    height: Math.max(0, height - top - bottom)
+    width: (shell.lyrics ? right - lyricsPaneWidth(width) : right) - page.x,
+    height: Math.max(0, bottom - top)
   })
 }
 
@@ -1718,19 +2019,20 @@ export function closeLyrics(shell: Shell): void {
 }
 
 /** Under SoundCloud's header, above its play bar, at the right edge. Both bars follow the zoom. */
-function fitLyricsPane(shell: Shell, strip: number): void {
+function fitLyricsPane(shell: Shell): void {
   const view = shell.lyrics
   if (!view) return
-  const { width, height } = shell.window.getContentBounds()
+  const { width } = shell.window.getContentBounds()
+  const { page } = shell
   const zoom = shell.content.webContents.getZoomFactor()
-  const top = strip + Math.round(SC_HEADER_HEIGHT * zoom)
-  const bottom = Math.round(PLAY_CONTROLS_HEIGHT * zoom)
+  const top = page.y + Math.round(SC_HEADER_HEIGHT * zoom)
+  const bottom = page.y + page.height - Math.round(PLAY_CONTROLS_HEIGHT * zoom)
   const paneWidth = lyricsPaneWidth(width)
   view.setBounds({
-    x: width - paneWidth,
+    x: page.x + page.width - paneWidth,
     y: top,
     width: paneWidth,
-    height: Math.max(0, height - top - bottom)
+    height: Math.max(0, bottom - top)
   })
 }
 
@@ -1858,10 +2160,19 @@ function sendOverlayTheme(shell: Shell, before: PageTheme): void {
   }
 }
 
-/** The settings panel and the right-click menu occupy exactly the area the content view does. */
+/**
+ * Settings and the welcome: a rounded panel under our bar, in the window's frame like the page,
+ * across the whole window (the sidebar included: they stand in for everything below the bar).
+ */
 export function fitBelowHeader(window: BaseWindow, view: WebContentsView, top: number): void {
   const { width, height } = window.getContentBounds()
-  view.setBounds({ x: 0, y: top, width, height: height - top })
+  view.setBounds({
+    x: FRAME_GAP,
+    y: top,
+    width: Math.max(0, width - 2 * FRAME_GAP),
+    height: Math.max(0, height - top - FRAME_GAP)
+  })
+  view.setBorderRadius(PAGE_RADIUS)
 }
 
 function wireStateEvents(shell: Shell): void {
@@ -1872,9 +2183,13 @@ function wireStateEvents(shell: Shell): void {
       canGoForward: content.webContents.navigationHistory.canGoForward(),
       // The main frame only: SoundCloud's page loads frames of its own (the sign-in box, embeds)
       // that are not "the page is loading" to the person looking at it.
-      loading: content.webContents.isLoadingMainFrame()
+      loading: content.webContents.isLoadingMainFrame(),
+      path: pagePath(content.webContents.getURL())
     }
-    if (!header.webContents.isDestroyed()) header.webContents.send(CH.navStateChanged, state)
+    for (const view of [header, shell.sidebar]) {
+      if (view && !view.webContents.isDestroyed())
+        view.webContents.send(CH.navStateChanged, state)
+    }
   }
 
   const sendWindow = (): void => {
@@ -1972,6 +2287,9 @@ export function rendererUrl(
     | 'context-menu'
     | 'status'
     | 'lyrics'
+    | 'sidebar'
+    | 'pill'
+    | 'curtain'
     | 'showcase'
     | 'visual-strip'
     | 'visual-view'

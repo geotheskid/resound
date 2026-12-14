@@ -252,7 +252,7 @@ function start(plugin: Found): void {
   }
 
   const child = utilityProcess.fork(paths.host, [], {
-    serviceName: `BetterSoundCloud plugin: ${manifest.name}`,
+    serviceName: `ReSound plugin: ${manifest.name}`,
     stdio: 'pipe'
   })
   Object.assign(runtime, {

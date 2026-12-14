@@ -11,6 +11,7 @@
  */
 
 import { joinKeys, parseKeys } from './shortcuts'
+import { CAPSULE_ACCENT_LABELS, CAPSULE_ACCENT_OPTIONS } from './capsule'
 
 export const SECTIONS = [
   'general',
@@ -44,7 +45,7 @@ export const SECTION_LABELS: Record<Section, string> = {
 /** Rendered under a control whose effect is not immediate. */
 export const APPLIES_NOTES = {
   reload: 'Applies to the next page load — reload SoundCloud to see it now.',
-  restart: 'Takes effect after restarting BetterSoundCloud.'
+  restart: 'Takes effect after restarting ReSound.'
 } as const
 
 type Base = {
@@ -167,6 +168,26 @@ export const SETTINGS = {
     section: 'general',
     help: 'The SoundCloud page you see first. Where you left off opens the page you last had open.'
   },
+  // Not kept across launches in effect: main arms it when it changes and sets it back to Off when
+  // it fires, and a launch always starts with it Off (main/sleep-timer.ts).
+  'general.sleepTimer': {
+    kind: 'enum',
+    default: 'off',
+    options: ['off', '15', '30', '45', '60', '90', '120', 'track'],
+    labels: {
+      off: 'Off',
+      '15': '15 minutes',
+      '30': '30 minutes',
+      '45': '45 minutes',
+      '60': '1 hour',
+      '90': '1½ hours',
+      '120': '2 hours',
+      track: 'At the end of this track'
+    },
+    label: 'Sleep timer',
+    section: 'general',
+    help: 'Pauses SoundCloud when the time is up. Also in the tray menu.'
+  },
   // Read when the window closes (`keepsRunningWhenClosed` in index.ts), so it applies at once.
   'general.minimizeToTray': {
     kind: 'boolean',
@@ -177,13 +198,13 @@ export const SETTINGS = {
     platforms: ['win32', 'linux'],
     help:
       'Closing the window keeps the music playing. Click the tray icon, or open ' +
-      'BetterSoundCloud again, to bring it back; Quit in the tray menu ends it.'
+      'ReSound again, to bring it back; Quit in the tray menu ends it.'
   },
   // The key keeps its old name so stored values carry over; it now governs downloading and
   // installing as well as checking (main/updater.ts).
   'general.checkForUpdates': {
     kind: 'boolean',
-    default: true,
+    default: false,
     label: 'Update automatically',
     section: 'general',
     statusFrom: 'updates',
@@ -202,13 +223,34 @@ export const SETTINGS = {
     label: 'Light or dark',
     section: 'appearance',
     help:
-      'For BetterSoundCloud’s own bar and panels, and for SoundCloud’s page when it follows ' +
+      'For ReSound’s own bar and panels, and for SoundCloud’s page when it follows ' +
       'your computer. System matches your computer’s setting.'
+  },
+  // The pill player (main/pill.ts): a small floating capsule over every app.
+  'general.launchAs': {
+    kind: 'enum',
+    default: 'pill',
+    options: ['pill', 'window'],
+    labels: { pill: 'The floating pill player', window: 'The full window' },
+    label: 'On launch, show',
+    section: 'general',
+    help: 'The pill floats over your other apps; its expand button opens the full window.'
+  },
+  // Our own navigation rail (renderer/sidebar), in place of SoundCloud's header links.
+  'appearance.sidebar': {
+    kind: 'enum',
+    default: 'labels',
+    options: ['labels', 'icons', 'off'],
+    labels: { labels: 'Icons and names', icons: 'Icons only', off: 'Off' },
+    label: 'Sidebar',
+    section: 'appearance',
+    group: 'Window',
+    help: 'A pill-shaped rail at the left with Home, Feed, your Library, Likes, Playlists and more.'
   },
   'appearance.hideMenuBar': {
     kind: 'boolean',
     default: false,
-    label: 'Hide the BetterSoundCloud bar',
+    label: 'Hide the ReSound bar',
     section: 'appearance',
     group: 'Window',
     figure: 'hide-bar',
@@ -227,7 +269,7 @@ export const SETTINGS = {
     figure: 'auto-hide',
     help:
       'SoundCloud’s header slides out of sight and comes back when the pointer touches the ' +
-      'top of the window. Hides the BetterSoundCloud bar too.'
+      'top of the window. Hides the ReSound bar too.'
   },
   'appearance.zoomFactor': {
     kind: 'number',
@@ -239,7 +281,7 @@ export const SETTINGS = {
     label: 'Zoom',
     section: 'appearance',
     group: 'SoundCloud’s page',
-    help: 'Makes SoundCloud’s page bigger or smaller, in percent. BetterSoundCloud’s own bar and panels keep their size.'
+    help: 'Makes SoundCloud’s page bigger or smaller, in percent. ReSound’s own bar and panels keep their size.'
   },
   'appearance.fullWidthLayout': {
     kind: 'boolean',
@@ -356,13 +398,94 @@ export const SETTINGS = {
   // theme loader falls back to no theme when the selected file is gone.
   'appearance.theme': {
     kind: 'string',
-    default: 'vanilla',
+    default: 'rezero',
     label: 'Theme',
     // Its own section, drawn by Themes.svelte rather than as a schema row: a theme is a
     // choice among files on disk, each with a description and swatches, not one dropdown.
     section: 'themes',
     drawnBy: 'themes',
     help: 'Restyles SoundCloud’s page. Add your own by putting a .css file in the themes folder.'
+  },
+
+  // The Re:Zero themes' tuning (src/shared/capsule.ts turns these into `--rz-*` variables). Read
+  // only while one of those themes is on; every other theme ignores them.
+  'appearance.capsuleAccent': {
+    kind: 'enum',
+    default: 'emilia',
+    options: CAPSULE_ACCENT_OPTIONS,
+    labels: CAPSULE_ACCENT_LABELS,
+    label: 'Accent',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'The colour of the glow, the progress line and every “on” button in the Re:Zero theme.'
+  },
+  'appearance.capsuleCustomAccent': {
+    kind: 'string',
+    default: '#b48cff',
+    label: 'Your own accent colour',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'A hex colour such as #ff3b5c, used when the accent is “Your own colour”.'
+  },
+  'appearance.capsuleBlur': {
+    kind: 'number',
+    default: 18,
+    min: 0,
+    max: 40,
+    step: 1,
+    unit: 'px',
+    slider: true,
+    label: 'Glass blur',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'How frosted the glass panels are.'
+  },
+  'appearance.capsuleGlass': {
+    kind: 'number',
+    default: 55,
+    min: 0,
+    max: 75,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Glass darkness',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'Clear at 0%, nearly solid black at 75%. Raise it over a bright background.'
+  },
+  'appearance.capsuleRoundness': {
+    kind: 'number',
+    default: 65,
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Roundness',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'Square at 0%; buttons and inputs are capsules at anything above.'
+  },
+  'appearance.capsuleGlow': {
+    kind: 'number',
+    default: 50,
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Glow',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'The accent light on edges, the play button and the progress line.'
+  },
+  'appearance.capsuleAmbient': {
+    kind: 'boolean',
+    default: true,
+    label: 'Moonlight behind the page',
+    section: 'themes',
+    group: 'Capsule look',
+    help: 'Two faint pools of accent light in the corners of the black page.'
   },
 
   'discord.enabled': {
@@ -443,7 +566,7 @@ export const SETTINGS = {
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
   },
-  // BetterSoundCloud's own volume in the system mixer: SoundCloud's slider is in its page, which
+  // ReSound's own volume in the system mixer: SoundCloud's slider is in its page, which
   // nothing may touch.
   'shortcuts.volumeUp': {
     kind: 'keys',
@@ -454,7 +577,7 @@ export const SETTINGS = {
     group: 'Volume',
     platforms: ['win32', 'linux'],
     statusFrom: 'volume',
-    help: 'Turns BetterSoundCloud up by 5% in your system’s volume mixer.'
+    help: 'Turns ReSound up by 5% in your system’s volume mixer.'
   },
   'shortcuts.volumeUp.anywhere': {
     kind: 'boolean',
@@ -472,7 +595,7 @@ export const SETTINGS = {
     section: 'shortcuts',
     group: 'Volume',
     platforms: ['win32', 'linux'],
-    help: 'Turns BetterSoundCloud down by 5% in your system’s volume mixer.'
+    help: 'Turns ReSound down by 5% in your system’s volume mixer.'
   },
   'shortcuts.volumeDown.anywhere': {
     kind: 'boolean',
@@ -490,7 +613,7 @@ export const SETTINGS = {
     section: 'shortcuts',
     group: 'Volume',
     platforms: ['win32', 'linux'],
-    help: 'Mutes BetterSoundCloud, or unmutes it. Other apps keep their sound.'
+    help: 'Mutes ReSound, or unmutes it. Other apps keep their sound.'
   },
   'shortcuts.mute.anywhere': {
     kind: 'boolean',
@@ -756,7 +879,7 @@ export function coerceAll(input: Partial<Record<string, unknown>>): Settings {
 }
 
 /** The version `upgradeValues` brings stored settings up to. */
-export const SETTINGS_VERSION = 2
+export const SETTINGS_VERSION = 3
 
 /**
  * Carry stored values forward from an older settings version, one step per version, oldest
@@ -766,6 +889,10 @@ export const SETTINGS_VERSION = 2
  * 1 -> 2 (2026-10-27): Minimal navigation stopped being a theme and became a switch that works
  * with any theme. Someone who had chosen it as their theme gets no theme plus the switch on,
  * which is exactly the page they had.
+ *
+ * 2 -> 3 (2026-12-14): ReSound's capsule look became the app's own look. A profile on one of the
+ * themes it inherited from BetterSoundCloud, or on none, moves onto it once; a theme of the
+ * user's own stays. Every other theme is still in Settings → Themes.
  */
 export function upgradeValues(
   from: number,
@@ -775,6 +902,21 @@ export function upgradeValues(
   if (from < 2 && next['appearance.theme'] === 'minimal-nav') {
     next['appearance.theme'] = 'vanilla'
     next['appearance.minimalNavigation'] = true
+  }
+  const inherited = [
+    'vanilla',
+    'nocturnal',
+    'darkcloud',
+    'glassmorphism',
+    'hover',
+    'postmorphic'
+  ]
+  const theme = next['appearance.theme']
+  if (
+    from < 3 &&
+    (theme === undefined || (typeof theme === 'string' && inherited.includes(theme)))
+  ) {
+    next['appearance.theme'] = 'rezero'
   }
   return next
 }

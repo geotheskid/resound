@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { UpdateStatus } from '@shared/updates'
 
+// ReSound turns its updater off (no release feed of its own yet); these tests check the updater
+// itself, so they turn it back on.
+process.env['RESOUND_RELEASE_FEED'] = '1'
+
 /*
  * The updater against a fake electron-updater. updater.ts keeps its state at module level and
  * reads how it was installed once, so every test loads a fresh copy (`load`) for its platform.
@@ -141,7 +145,7 @@ afterEach(() => {
 describe('an AppImage with automatic updates on', () => {
   it('checks after Widevine, downloads in the background, and says so once', async () => {
     const { updater, seen } = await load('linux', {
-      APPIMAGE: '/home/a/BetterSoundCloud.AppImage'
+      APPIMAGE: '/home/a/ReSound.AppImage'
     })
     mocks.checkForUpdates.mockResolvedValue(found('0.8.1'))
     mocks.downloadUpdate.mockImplementation(() => {
@@ -174,7 +178,7 @@ describe('an AppImage with automatic updates on', () => {
     expect(mocks.fake).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: true })
 
     expect(mocks.notifications).toEqual([
-      expect.objectContaining({ title: 'BetterSoundCloud 0.8.1 is ready', shown: true })
+      expect.objectContaining({ title: 'ReSound 0.8.1 is ready', shown: true })
     ])
     mocks.notifications[0]!.click?.()
     expect(start.showSettings).toHaveBeenCalledOnce()
@@ -182,7 +186,7 @@ describe('an AppImage with automatic updates on', () => {
 
   it('swaps the file, then lets Electron start the new one once this copy has quit', async () => {
     const { updater } = await load('linux', {
-      APPIMAGE: '/home/a/BetterSoundCloud-0.8.0-linux-x86_64.AppImage'
+      APPIMAGE: '/home/a/ReSound-0.8.0-linux-x86_64.AppImage'
     })
     mocks.checkForUpdates.mockResolvedValue(found('0.8.1'))
     updater.runUpdateAction('check')
@@ -195,7 +199,7 @@ describe('an AppImage with automatic updates on', () => {
       atInstall = process.env['CHROME_DESKTOP']
       // electron-updater renames the file when its name carries the version.
       mocks.handlers.get('appimage-filename-updated')?.(
-        '/home/a/BetterSoundCloud-0.8.1-linux-x86_64.AppImage'
+        '/home/a/ReSound-0.8.1-linux-x86_64.AppImage'
       )
     })
     updater.runUpdateAction('install')
@@ -204,9 +208,7 @@ describe('an AppImage with automatic updates on', () => {
     // Not force-run: the new AppImage would start while this copy still holds the
     // single-instance lock, and exit (measured).
     expect(mocks.quitAndInstall).toHaveBeenCalledWith(true, false)
-    expect(mocks.relaunch).toHaveBeenCalledWith(
-      '/home/a/BetterSoundCloud-0.8.1-linux-x86_64.AppImage'
-    )
+    expect(mocks.relaunch).toHaveBeenCalledWith('/home/a/ReSound-0.8.1-linux-x86_64.AppImage')
   })
 
   it('stays quiet while the settings panel already shows it', async () => {
@@ -271,9 +273,7 @@ describe('a copy that cannot install itself', () => {
       version: '0.8.1',
       kind: 'portable'
     })
-    expect(mocks.notifications.map((n) => n.title)).toEqual([
-      'BetterSoundCloud 0.8.1 is available'
-    ])
+    expect(mocks.notifications.map((n) => n.title)).toEqual(['ReSound 0.8.1 is available'])
 
     updater.runUpdateAction('download')
     await settle()
@@ -281,7 +281,7 @@ describe('a copy that cannot install itself', () => {
 
     updater.runUpdateAction('open-release')
     expect(mocks.openInBrowser).toHaveBeenCalledWith(
-      'https://github.com/AlirezaKJ/BetterSoundCloud/releases/tag/v0.8.1'
+      'https://github.com/geotheskid/resound/releases/tag/v0.8.1'
     )
   })
 

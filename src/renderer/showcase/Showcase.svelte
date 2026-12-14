@@ -30,7 +30,7 @@
    * It reads what every view of ours reads: now-playing once a second, and the lyrics main looked
    * up while the showcase is open (the same ones the pane shows). It keeps time with the pane's
    * clock (`lyricClock`), so the two can never disagree. It never touches SoundCloud's page; its
-   * controls (play or pause, previous, next, and BetterSoundCloud's own volume) go through the one
+   * controls (play or pause, previous, next, and ReSound's own volume) go through the one
    * route to SoundCloud's player, the system's media controls (main/playback.ts), as the media
    * keys do. Seeking is still not possible: SoundCloud takes no "go to" from outside its page.
    * Leaving it changes nothing but the window.
@@ -167,7 +167,7 @@
     if (controls.playback) window.bsc.showcasePlayback(action)
   }
 
-  /** BetterSoundCloud's own volume, up, down or mute, and where it landed, for a moment. */
+  /** ReSound's own volume, up, down or mute, and where it landed, for a moment. */
   function turn(action: ShowcaseVolume, event?: Event): void {
     event?.preventDefault()
     wake()
@@ -454,7 +454,7 @@
     <p
       class="corner bottom credit"
       class:shown={chromeShown}
-      title="Looked up on lrclib.net, a free lyrics database. BetterSoundCloud sends it the track’s title, artist and length, and only while the lyrics pane or this showcase is open."
+      title="Looked up on lrclib.net, a free lyrics database. ReSound sends it the track’s title, artist and length, and only while the lyrics pane or this showcase is open."
     >
       Lyrics from LRCLIB
     </p>

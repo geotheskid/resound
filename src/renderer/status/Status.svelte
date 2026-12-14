@@ -6,7 +6,7 @@
   import type { PageStatus } from '@shared/page-status'
 
   /*
-   * What BetterSoundCloud says while SoundCloud's page cannot be shown.
+   * What ReSound says while SoundCloud's page cannot be shown.
    *
    * Main decides the status and sends it (src/main/page-status.ts); the words and buttons come
    * from `describePageStatus`, which is pure and tested. This component only draws them, and

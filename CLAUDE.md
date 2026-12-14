@@ -247,6 +247,18 @@ views composited above it. Everything is held on the `Shell` object (`src/main/w
 | `visualView`     | `renderer/visual-view`     | `chrome.cjs`  | Exists while the Visualizer's view of its own is open (`toggleVisualView`/`closeVisualView`), and can open only while the plugin chose a look for it; over SoundCloud's page area, beside the lyrics pane (§22)    |
 | `visualBackdrop` | `renderer/visual-backdrop` | `chrome.cjs`  | Exists while the Visualizer plugin chose a look behind the page (`setVisualBackdropWanted`); the bottom view of the window, UNDER SoundCloud's page, which is see-through while it exists (§22, "Behind the page") |
 
+ReSound's own views (2026-12-14), all placed by `layout()`:
+
+| `Shell` field | Renderer entry     | Lifetime                                                                                                                                       |
+| ------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frame`       | none (about:blank) | Always; the bottom of the stack, the black frame (`FRAME_COLOUR`): on Wayland the window's own background is not painted                       |
+| `sidebar`     | `renderer/sidebar` | While `appearance.sidebar` is not `off`; the page is moved beside it (`pageX`), never padded                                                   |
+| `curtain`     | `renderer/curtain` | Always, hidden; shown on top for the curtains (`playCurtain`, `coverWithCurtain`)                                                              |
+| `page`        | (a rectangle)      | Where SoundCloud's page panel sits (`FRAME_GAP` frame, `PAGE_RADIUS` corners); every view over the page is placed against it, never the window |
+
+The pill player is a window of its own (`main/pill.ts`, `renderer/pill`), not on the `Shell`. The
+page's zoom is the Zoom setting or less, so the page always fits (`setPageZoom`, `fitPageZoom`).
+
 One view of ours is not on the `Shell`: the audio engine's (`renderer/audio`), which is never
 shown and never added to the window. `main/audio.ts` owns it, makes it only while a plugin asks for
 a change to the sound, and closes it when the window closes (§21).

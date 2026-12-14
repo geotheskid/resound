@@ -32,9 +32,7 @@ describe('installKind', () => {
     expect(
       installKind(facts({ platform: 'win32', portableDir: 'C:\\Users\\a\\Downloads' }))
     ).toBe('portable')
-    expect(installKind(facts({ appImage: '/home/a/BetterSoundCloud.AppImage' }))).toBe(
-      'appimage'
-    )
+    expect(installKind(facts({ appImage: '/home/a/ReSound.AppImage' }))).toBe('appimage')
     expect(installKind(facts({ packageType: 'deb' }))).toBe('deb')
     expect(installKind(facts({ packageType: 'rpm' }))).toBe('rpm')
     expect(installKind(facts({ platform: 'darwin' }))).toBe('mac')
@@ -155,13 +153,13 @@ describe('describeUpdateStatus', () => {
 describe('updateNotification', () => {
   it('speaks up only when there is something to do', () => {
     expect(updateNotification(status({ state: 'ready', version: '0.8.1' }))).toEqual({
-      title: 'BetterSoundCloud 0.8.1 is ready',
+      title: 'ReSound 0.8.1 is ready',
       body: 'Restart to update, or it installs the next time you quit.'
     })
     expect(
       updateNotification(status({ state: 'available', version: '0.8.1' }, { kind: 'deb' }))
         ?.title
-    ).toBe('BetterSoundCloud 0.8.1 is available')
+    ).toBe('ReSound 0.8.1 is available')
 
     // Mid-download, checking, up to date: nothing to act on yet.
     expect(updateNotification(status({ state: 'available', version: '0.8.1' }))).toBeNull()
@@ -226,13 +224,11 @@ describe('isUpdateAction', () => {
 describe('releasePageUrl', () => {
   it('links a version to its release, and anything else to the list', () => {
     expect(releasePageUrl('0.8.1')).toBe(
-      'https://github.com/AlirezaKJ/BetterSoundCloud/releases/tag/v0.8.1'
+      'https://github.com/geotheskid/resound/releases/tag/v0.8.1'
     )
     expect(releasePageUrl('0.9.0-beta.1')).toBe(
-      'https://github.com/AlirezaKJ/BetterSoundCloud/releases/tag/v0.9.0-beta.1'
+      'https://github.com/geotheskid/resound/releases/tag/v0.9.0-beta.1'
     )
-    expect(releasePageUrl('../../evil')).toBe(
-      'https://github.com/AlirezaKJ/BetterSoundCloud/releases'
-    )
+    expect(releasePageUrl('../../evil')).toBe('https://github.com/geotheskid/resound/releases')
   })
 })

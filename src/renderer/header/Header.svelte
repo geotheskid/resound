@@ -3,7 +3,12 @@
   import type { NavState, WindowState } from '@shared/ipc'
   import WindowControls from '../lib/WindowControls.svelte'
 
-  let nav = $state<NavState>({ canGoBack: false, canGoForward: false, loading: false })
+  let nav = $state<NavState>({
+    canGoBack: false,
+    canGoForward: false,
+    loading: false,
+    path: ''
+  })
   let win = $state<WindowState>({ maximized: false, focused: true })
 
   onMount(() => {
@@ -75,7 +80,7 @@
     <div class="loading" aria-hidden="true" data-bsc-header-loading><span></span></div>
   {/if}
 
-  <div class="title" data-bsc-header-title>BetterSoundCloud</div>
+  <div class="title" data-bsc-header-title>#1 Skids ReSound</div>
 
   <div class="controls" data-bsc-header-controls>
     <!--
@@ -84,7 +89,7 @@
     -->
     <button
       title="Hide this bar"
-      aria-label="Hide the BetterSoundCloud bar"
+      aria-label="Hide the ReSound bar"
       onclick={() => window.bsc.toggleMenuBar()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +101,7 @@
 
     <!--
       A cog, not a sun. The earlier icon was a circle with eight radiating lines, which
-      reads as a brightness or theme control — and BetterSoundCloud has no theme toggle in
+      reads as a brightness or theme control — and ReSound has no theme toggle in
       the header; appearance lives inside settings.
     -->
     <button title="Settings" aria-label="Settings" onclick={() => window.bsc.toggleSettings()}>

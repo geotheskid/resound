@@ -1,8 +1,8 @@
 /**
  * Preload for the SoundCloud page.
  *
- * This file is the whole of BetterSoundCloud's presence inside soundcloud.com, and it
- * is bound by the contract in the vault note "BetterSoundCloud v2 Tech Stack and
+ * This file is the whole of ReSound's presence inside soundcloud.com, and it
+ * is bound by the contract in the vault note "ReSound v2 Tech Stack and
  * Approach" §4:
  *
  *   1. Never write into SoundCloud's DOM tree. Expando properties on nodes are fine;

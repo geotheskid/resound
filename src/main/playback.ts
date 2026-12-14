@@ -24,7 +24,7 @@ import { isDev } from './env'
  *   Linux machine.
  * - macOS: nothing yet; there is no macOS build.
  *
- * Volume is BetterSoundCloud's own volume in the system mixer, never SoundCloud's slider, which is
+ * Volume is ReSound's own volume in the system mixer, never SoundCloud's slider, which is
  * in its page: the helper's audio sessions on Windows, PulseAudio's `pactl` on Linux.
  *
  * Until SoundCloud has played something in a launch there is no session, and a press does nothing.
@@ -106,7 +106,7 @@ export function pressPlayback(action: PlaybackAction): void {
 }
 
 /**
- * Turn BetterSoundCloud up or down by 5% in the system mixer, or mute or unmute it. Answers where it
+ * Turn ReSound up or down by 5% in the system mixer, or mute or unmute it. Answers where it
  * landed, for the showcase to say; null where volume cannot be changed or there is no sound yet.
  */
 export function changeVolume(

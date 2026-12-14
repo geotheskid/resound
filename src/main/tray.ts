@@ -22,13 +22,27 @@ type Controls = {
   press: (action: PlaybackAction) => void
   /** Whether playback control works here. */
   ready: () => boolean
+  /** The sleep timer's setting, and a way to change it. */
+  sleep: () => string
+  setSleep: (choice: string) => void
 }
+
+const SLEEP_ITEMS: [string, string][] = [
+  ['off', 'Off'],
+  ['15', '15 minutes'],
+  ['30', '30 minutes'],
+  ['45', '45 minutes'],
+  ['60', '1 hour'],
+  ['90', '1½ hours'],
+  ['120', '2 hours'],
+  ['track', 'At the end of this track']
+]
 
 function buildMenu(showWindow: () => void, controls: Controls): Menu {
   const nowPlaying = getNowPlaying()
   const canPlay = controls.ready() && nowPlaying !== null
   return Menu.buildFromTemplate([
-    { label: 'Show BetterSoundCloud', click: showWindow },
+    { label: 'Show #1 Skids ReSound', click: showWindow },
     { type: 'separator' },
     {
       label: nowPlaying?.playing ? 'Pause' : 'Play',
@@ -37,6 +51,18 @@ function buildMenu(showWindow: () => void, controls: Controls): Menu {
     },
     { label: 'Next track', enabled: canPlay, click: () => controls.press('next') },
     { label: 'Previous track', enabled: canPlay, click: () => controls.press('previous') },
+    {
+      label: 'Sleep timer',
+      submenu: SLEEP_ITEMS.map(([value, label]) => ({
+        label,
+        type: 'radio' as const,
+        checked: controls.sleep() === value,
+        click: () => {
+          controls.setSleep(value)
+          tray?.setContextMenu(buildMenu(showWindow, controls))
+        }
+      }))
+    },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ])
@@ -61,7 +87,7 @@ function trayIconPath(): string {
 
 export function createTray(showWindow: () => void, controls: Controls): void {
   tray = new Tray(trayIconPath())
-  tray.setToolTip('BetterSoundCloud')
+  tray.setToolTip('#1 Skids ReSound')
   tray.setContextMenu(buildMenu(showWindow, controls))
 
   // The menu says Pause while SoundCloud plays and Play while it does not, and its items are
@@ -76,7 +102,7 @@ export function createTray(showWindow: () => void, controls: Controls): void {
   })
 
   // Windows and macOS raise the window on a plain click. Linux tray implementations
-  // often deliver no click event at all, which is why "Show BetterSoundCloud" is the
+  // often deliver no click event at all, which is why "Show ReSound" is the
   // first menu item rather than relying on this.
   tray.on('click', showWindow)
 

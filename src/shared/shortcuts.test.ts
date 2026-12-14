@@ -182,7 +182,7 @@ describe('the words for a key', () => {
     expect(keyText('CommandOrControl+Alt+P', 'darwin')).toBe('⌘⌥P')
     expect(describeTaken('Control+Alt+P', 'win32')).toEqual({
       state: 'Ctrl+Alt+P is taken.',
-      rest: 'Another app has it, so it works only while BetterSoundCloud is in front.'
+      rest: 'Another app has it, so it works only while ReSound is in front.'
     })
   })
 

@@ -229,6 +229,10 @@
       <span class="mode"><SettingFigure name={picture.name} /></span>
     {:else if picture?.kind === 'figure'}
       <OnboardingFigure name={picture.name} />
+    {:else if picture?.kind === 'swatch'}
+      <span class="swatch" style:--swatch={picture.colour} style:--swatch-2={picture.glow}>
+        <span class="capsule"><span class="lines"></span></span>
+      </span>
     {/if}
   {:else if step?.kind === 'plugin'}
     <OnboardingFigure name={id === 'on' ? step.on.picture : step.off.picture} />
@@ -539,7 +543,9 @@
     display: block;
     padding: 3px;
     border: 2px solid transparent;
-    border-radius: var(--bsc-radius);
+    /* A card's corner plus the ring's air, so the two curves nest; never the pill radius, which
+       turned the ring round a square tile into an oval. */
+    border-radius: calc(var(--bsc-radius-card, 10px) + 5px);
   }
 
   .tile:hover .ring {
@@ -560,6 +566,7 @@
     display: block;
     aspect-ratio: 16 / 10;
     overflow: hidden;
+    border-radius: var(--bsc-radius-card, 10px);
     border: 1px solid var(--bsc-border);
     background: var(--bsc-bg-secondary);
   }
@@ -588,6 +595,33 @@
     height: 100%;
   }
 
+  /* An accent tile: the capsule of ReSound's pill, in that colour, on its black. */
+  .swatch {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(
+      60% 70% at 50% 50%,
+      color-mix(in srgb, var(--swatch) 22%, #050507),
+      #050507
+    );
+  }
+  .swatch .capsule {
+    display: grid;
+    place-items: center;
+    width: 62%;
+    height: 34%;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--swatch), var(--swatch-2));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--swatch) 55%, transparent);
+  }
+  .swatch .lines {
+    width: 28%;
+    height: 22%;
+    border-block: 3px solid rgb(5 5 7 / 75%);
+    box-sizing: border-box;
+  }
   .mode :global(svg.figure) {
     width: 100%;
     height: 100%;

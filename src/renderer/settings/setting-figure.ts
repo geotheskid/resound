@@ -11,7 +11,7 @@ export type FigureName =
 
 /** The window's layout settings as they are now: every drawing shows all of them. */
 export type WindowLayout = {
-  /** Our bar hidden ("Hide the BetterSoundCloud bar", or auto-hide, which implies it). */
+  /** Our bar hidden ("Hide the ReSound bar", or auto-hide, which implies it). */
   barHidden: boolean
   /** SoundCloud's header hidden until the pointer touches the top edge. */
   autoHide: boolean

@@ -774,7 +774,7 @@
 
       <div class="foot" data-bsc-settings-about>
         <button class="version-link" onclick={() => showSection('about')}>
-          BetterSoundCloud{#if version}&nbsp;<span class="version">{version}</span>{/if}
+          #1 Skids ReSound{#if version}&nbsp;<span class="version">{version}</span>{/if}
         </button>
       </div>
     </div>
@@ -805,7 +805,7 @@
               <p>
                 <strong>Safe mode is on.</strong> Hardware acceleration, ad blocking and your theme
                 are off for this launch, whatever the settings below say. Nothing has been changed:
-                quit and start BetterSoundCloud normally to use them again.
+                quit and start ReSound normally to use them again.
               </p>
             </div>
           {/if}
@@ -814,7 +814,7 @@
             <div class="notice" role="status" data-bsc-settings-without-widevine>
               <p>
                 <strong>Protected tracks won’t play yet.</strong> Widevine couldn’t be downloaded
-                at startup; BetterSoundCloud keeps trying, and restarting it tries straight away.
+                at startup; ReSound keeps trying, and restarting it tries straight away.
               </p>
             </div>
           {/if}

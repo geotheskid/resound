@@ -26,7 +26,7 @@ export interface ThemeSummary {
   readonly overridesBuiltIn: boolean
   /**
    * Which of SoundCloud's two modes the theme was made for, from its `@mode` line, or null when it
-   * does not say. While SoundCloud shows the other mode, BetterSoundCloud puts that mode's own
+   * does not say. While SoundCloud shows the other mode, ReSound puts that mode's own
    * colours back underneath the theme (resources/soundcloud-palette-*.css), so the theme looks the
    * same in both; and the window buttons drawn on SoundCloud's bars follow it rather than
    * SoundCloud. A theme with no `@mode` has to look after both modes itself.
@@ -103,7 +103,7 @@ function readMode(value: string | null): PageTheme | null {
 /*
  * ── Where a theme's CSS goes ──────────────────────────────────────────────────────────────
  *
- * One file can style SoundCloud's page and BetterSoundCloud's own windows. A line that is
+ * One file can style SoundCloud's page and ReSound's own windows. A line that is
  * exactly `/* @target <name> *\/` starts a section for that target; everything before the first
  * marker is for SoundCloud's page, so every theme written before targets existed still works.
  * Lifted from soundcloud-rpc, whose idea this was.

@@ -24,7 +24,7 @@ const API = 'https://lrclib.net/api'
  * itself: SoundCloud only ever sees the browser's own user agent (CLAUDE.md §10). The version is
  * read from package.json at build time; it was once typed here by hand and fell out of date.
  */
-const USER_AGENT = `BetterSoundCloud/${version} (https://github.com/AlirezaKJ/BetterSoundCloud)`
+const USER_AGENT = `ReSound/${version} (a BetterSoundCloud fork; https://github.com/geotheskid/resound)`
 const TIMEOUT_MS = 10_000
 /** How long a track must stay current before it is looked up. */
 const SETTLE_MS = 400

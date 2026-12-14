@@ -38,7 +38,7 @@
       question: 'Reset every setting to its default?',
       explanation:
         'Everything in General, Appearance, Themes, Discord, Shortcuts and Advanced goes back ' +
-        'to how it was when BetterSoundCloud was installed. Your plugins and their settings, ' +
+        'to how it was when ReSound was installed. Your plugins and their settings, ' +
         'the Last.fm connection, the files in your themes folder and your SoundCloud sign-in ' +
         'stay as they are.',
       confirm: 'Reset settings',

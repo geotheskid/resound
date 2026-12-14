@@ -1,5 +1,5 @@
 /**
- * What BetterSoundCloud says while SoundCloud's page cannot be shown.
+ * What ReSound says while SoundCloud's page cannot be shown.
  *
  * v0.7.x said nothing. A failed load left a blank window (#50), an offline first launch quit
  * with no message (#96), and a stuck loading overlay stranded people with no way forward
@@ -72,7 +72,7 @@ const WIDEVINE = 'Widevine, which SoundCloud needs to play protected tracks'
 
 const RESTART: StatusButton = {
   action: 'restart',
-  label: 'Restart BetterSoundCloud',
+  label: 'Restart ReSound',
   disabled: false
 }
 const QUIT: StatusButton = { action: 'quit', label: 'Quit', disabled: false }
@@ -117,8 +117,8 @@ export function describePageStatus(status: PageStatus): StatusMessage {
       return {
         title: 'Couldn’t set up playback',
         body:
-          `BetterSoundCloud has to download ${WIDEVINE}, and the download failed. Check your ` +
-          'connection: BetterSoundCloud keeps trying, and SoundCloud opens by itself once the ' +
+          `ReSound has to download ${WIDEVINE}, and the download failed. Check your ` +
+          'connection: ReSound keeps trying, and SoundCloud opens by itself once the ' +
           'download finishes. If your network blocks it, you can continue without Widevine, ' +
           'but protected tracks will be greyed out and skip until it arrives.',
         detail: status.detail,
@@ -196,7 +196,7 @@ export function describeLoadFailure(code: number): LoadFailure {
       title: 'Can’t find soundcloud.com',
       body:
         'Your network couldn’t look up SoundCloud’s address. Check your connection, or a ' +
-        'VPN, firewall or DNS filter that might be blocking it. BetterSoundCloud keeps trying.',
+        'VPN, firewall or DNS filter that might be blocking it. ReSound keeps trying.',
       autoRetry: true
     }
   }
@@ -206,7 +206,7 @@ export function describeLoadFailure(code: number): LoadFailure {
       title: 'SoundCloud took too long to answer',
       body:
         'Your connection may be slow, or SoundCloud may be having trouble. ' +
-        'BetterSoundCloud keeps trying.',
+        'ReSound keeps trying.',
       autoRetry: true
     }
   }
@@ -221,8 +221,8 @@ export function describeLoadFailure(code: number): LoadFailure {
     return {
       title: 'Can’t reach the proxy',
       body:
-        'BetterSoundCloud uses your system’s proxy settings, and the proxy server didn’t ' +
-        'answer. Check those settings or your network. BetterSoundCloud keeps trying.',
+        'ReSound uses your system’s proxy settings, and the proxy server didn’t ' +
+        'answer. Check those settings or your network. ReSound keeps trying.',
       autoRetry: true
     }
   }
@@ -249,7 +249,7 @@ export function describeLoadFailure(code: number): LoadFailure {
     return {
       title: 'The connection was blocked',
       body:
-        'A firewall or security setting on this computer stopped BetterSoundCloud from ' +
+        'A firewall or security setting on this computer stopped ReSound from ' +
         'reaching SoundCloud.',
       autoRetry: false
     }
@@ -264,7 +264,7 @@ export function describeLoadFailure(code: number): LoadFailure {
   ) {
     return {
       title: 'Can’t connect to SoundCloud',
-      body: 'The connection dropped before the page loaded. BetterSoundCloud keeps trying.',
+      body: 'The connection dropped before the page loaded. ReSound keeps trying.',
       autoRetry: true
     }
   }
@@ -298,7 +298,7 @@ function crashCause(reason: string): string {
     case 'memory-eviction':
       return 'It ran out of memory. '
     case 'killed':
-      return 'Something outside BetterSoundCloud closed it. '
+      return 'Something outside ReSound closed it. '
     case 'launch-failed':
       return 'It couldn’t start. '
     case 'integrity-failure':

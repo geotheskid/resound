@@ -2,7 +2,22 @@
 
 Each version's entry is also its release notes on GitHub.
 
-## Next (not released yet)
+## 0.9.1
+
+The first release of **#1 Skids ReSound**, a fork of BetterSoundCloud.
+
+- **A capsule look everywhere**: rounded corners on the window. SoundCloud's page, Settings and
+  the setup screens sit as rounded panels in a black frame, the sidebar is a tall pill, and the
+  search bar, play bar, buttons and filters are capsules.
+- **The pill player**: ReSound starts as a small capsule in your colour, floating over your other
+  apps, with the track, previous, play and next. **≡** opens the full window behind closing
+  curtains; right-click it to hide it or quit.
+- **Pick your colour** in the setup screens instead of a theme.
+- **Updates come from this repository** (geotheskid/resound): the AppImage updates itself.
+- Fixed: tile captions cut off, an empty column beside the page, and the play bar's edge showing
+  with no track loaded.
+
+## Built on: BetterSoundCloud (unreleased changes)
 
 - **Play, pause, skip and change the volume in the full-screen showcase**: buttons at the bottom
   that show when you move the pointer, or Space, ← / →, − / + and M. The volume is

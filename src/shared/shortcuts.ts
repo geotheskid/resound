@@ -365,7 +365,7 @@ export function describeShortcutStatus(
 export function describeTaken(keys: string, platform: string): StatusLine {
   return {
     state: `${keyText(keys, platform)} is taken.`,
-    rest: 'Another app has it, so it works only while BetterSoundCloud is in front.'
+    rest: 'Another app has it, so it works only while ReSound is in front.'
   }
 }
 

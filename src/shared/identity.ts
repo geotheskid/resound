@@ -4,7 +4,7 @@
  * The v0.7.x bug this replaces: `main.js:56` rewrote only the `User-Agent` *header*
  * to a hardcoded `Chrome/136`, while nothing set `app.userAgentFallback`. SoundCloud's
  * sign-in code reads `window.navigator.userAgent` and posts it in the request body, so
- * one request carried `Chrome/136` in the header and `...BetterSoundCloud/0.7.1
+ * one request carried `Chrome/136` in the header and `...ReSound/0.7.1
  * Chrome/146 Electron/41.1.1...` in the body. Two different browsers, one request.
  *
  * The rule for v2 is: ONE user agent, set ONCE, at the lowest layer, derived from the

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, components, dialog, ipcMain, nativeTheme } from 'electron'
+import { app, components, dialog, ipcMain, Menu, nativeTheme } from 'electron'
 import type { WebContentsView } from 'electron'
 import {
   acceptLanguages,
@@ -10,7 +10,8 @@ import {
 } from '@shared/identity'
 import type { Identity } from '@shared/identity'
 import { isDev } from './env'
-import { CH } from '@shared/ipc'
+import { CH, isPillAction } from '@shared/ipc'
+import type { PillAction } from '@shared/ipc'
 import {
   createShell,
   loadSoundCloud,
@@ -36,8 +37,13 @@ import {
   rendererUrl,
   sendFrameCss,
   openOnboarding,
-  closeOnboarding
+  closeOnboarding,
+  coverWithCurtain,
+  playCurtain,
+  clearCurtain,
+  setPageZoom
 } from './window'
+import { showPill, hidePill, destroyPill, pillView, pillVisible, pillWindow } from './pill'
 import { recordOnboardingFinished, shouldOnboard } from './onboarding'
 import {
   attachAudioEngine,
@@ -88,6 +94,10 @@ import {
 } from '@shared/page-status'
 import type { PageStatus } from '@shared/page-status'
 import { createTray } from './tray'
+import { sidebarUrl } from '@shared/sidebar'
+import { setSleepTimer, startSleepTimer } from './sleep-timer'
+import { capsuleChromeCss, capsuleCss, isCapsuleTheme } from '@shared/capsule'
+import type { CapsuleOptions } from '@shared/capsule'
 import { rememberLastPage, startUrl } from './start-page'
 import { moveFocusFrom } from './focus-cycle'
 import {
@@ -204,7 +214,7 @@ if (leaksAppIdentity(USER_AGENT)) {
 app.userAgentFallback = USER_AGENT
 
 /*
- * The app's name is also its profile folder, `<appData>/BetterSoundCloud`: cookies, settings,
+ * The app's name is also its profile folder, `<appData>/ReSound`: cookies, settings,
  * themes, plugins. It is fixed (decided 2026-10-28), because renaming it signs every user out and
  * loses their settings. It must come before anything resolves `userData` (the settings store, the
  * single-instance lock); index.startup.test.ts pins that order.
@@ -216,19 +226,19 @@ app.userAgentFallback = USER_AGENT
  * carry a bad reputation, and copying it across would also undo the "delete the profile folder"
  * fix that cleared blocks on #97.
  */
-app.setName('BetterSoundCloud')
+app.setName('ReSound')
 
 /*
  * Windows ties a running window to its taskbar pin and Start Menu shortcut by this ID, and the
  * installer stamps those shortcuts with `appId` from electron-builder.yml. Without the same ID
- * here, Electron uses its own default, `electron.app.BetterSoundCloud` (Electron 43's
+ * here, Electron uses its own default, `electron.app.ReSound` (Electron 43's
  * application_info_win.cc), so Windows treats the pin and the running window as two apps: a
  * second taskbar button, and no owner for jump lists or notifications. It must be set before
  * the first window; index.startup.test.ts keeps it equal to the builder's appId. Dev gets an ID
  * of its own, so a dev window never groups with the installed app's pin. Windows only: the
  * method does not exist elsewhere.
  */
-const APP_ID = 'com.alirezakj.bettersoundcloud'
+const APP_ID = 'io.github.resound.app'
 /** The ID this build runs under, which Windows also names our media session by (main/playback.ts). */
 const RUNNING_APP_ID = isDev ? `${APP_ID}.dev` : APP_ID
 if (process.platform === 'win32') {
@@ -237,7 +247,7 @@ if (process.platform === 'win32') {
 
 // Printed in dev so the identity is verifiable at a glance without opening DevTools.
 // The two lines must agree: whatever Chromium major is reported, the UA must claim the
-// same one, and must not mention Electron or BetterSoundCloud.
+// same one, and must not mention Electron or ReSound.
 if (process.env['ELECTRON_RENDERER_URL']) {
   console.log(`[bsc] chromium ${process.versions.chrome}`)
   console.log(`[bsc] user agent ${USER_AGENT}`)
@@ -294,7 +304,7 @@ function checkPageLanguages(view: WebContentsView, expected: string[]): void {
 // which reads as "the packaged build is broken" when nothing is wrong. It also keeps dev
 // cookies and settings out of the real profile.
 if (process.env['ELECTRON_RENDERER_URL']) {
-  app.setPath('userData', join(app.getPath('appData'), 'BetterSoundCloud (dev)'))
+  app.setPath('userData', join(app.getPath('appData'), 'ReSound (dev)'))
 }
 
 /**
@@ -499,18 +509,37 @@ if (!app.requestSingleInstanceLock()) {
       applyShortcuts(settings.getAll())
       // What the playback and volume keys can do here; on Linux that takes asking two tools.
       void startPlayback(RUNNING_APP_ID).then(refreshShortcuts)
-      showMainWindow()
-      createTray(showMainWindow, {
+      showFront()
+      startSleepTimer({
+        pause: () => pressPlayback('playPause'),
+        done: () => {
+          settings.set('general.sleepTimer', 'off')
+          broadcastSettings(settings.getAll())
+        }
+      })
+      // And it is never kept for the next launch: a countdown from last night is not one anybody
+      // means to keep.
+      app.on('before-quit', () => {
+        if (settings.get('general.sleepTimer') !== 'off')
+          settings.set('general.sleepTimer', 'off')
+      })
+      createTray(showFront, {
         press: pressPlayback,
-        ready: () => playbackAvailability().playback === 'ready'
+        ready: () => playbackAvailability().playback === 'ready',
+        sleep: () => settings.get('general.sleepTimer'),
+        setSleep: (choice) => {
+          settings.set('general.sleepTimer', choice)
+          applyLiveSettings()
+          broadcastSettings(settings.getAll())
+        }
       })
       // Plugins belong to the app, not the window, and none of them needs SoundCloud's page.
       // The audio engine first, so a plugin that shapes the sound has something to ask. Safe
       // mode never runs it: troubleshooting starts from SoundCloud's own sound.
       startAudioEngine({ safeMode: SAFE_MODE })
       startPlugins()
-      app.on('activate', showMainWindow)
-      app.on('second-instance', showMainWindow)
+      app.on('activate', () => showMainWindow())
+      app.on('second-instance', showFront)
       // After the window exists, so the wait is spent with something on screen.
       waitForWidevine()
     })
@@ -519,9 +548,9 @@ if (!app.requestSingleInstanceLock()) {
       // The last resort, for a failure before there is any window to say it in. A native box
       // needs no renderer, so it works when nothing else does.
       dialog.showErrorBox(
-        'BetterSoundCloud couldn’t start',
+        'ReSound couldn’t start',
         `${error instanceof Error ? error.message : String(error)}\n\n` +
-          'Please report this at github.com/AlirezaKJ/BetterSoundCloud/issues.'
+          'Try starting ReSound with --safe-mode.'
       )
       app.quit()
     })
@@ -542,9 +571,47 @@ function keepsRunningWhenClosed(): boolean {
 }
 
 /** Recreate a closed window, or raise the existing one, from every entry point. */
-function showMainWindow(): void {
+/** Whether this app lives as the pill (the default), with the window opened from it. */
+function launchesAsPill(): boolean {
+  return !SAFE_MODE && settings.get('general.launchAs') === 'pill'
+}
+
+/** The pill's page, in the same identity as every view of ours. */
+function showPillNow(): void {
+  showPill(browserIdentity(), rendererUrl('pill'))
+}
+
+/**
+ * Fold the window into the pill: the curtains meet over it, it hides (SoundCloud keeps playing in
+ * it), and the pill comes up with its own curtains parting.
+ */
+function foldIntoPill(): void {
+  const folding = shell
+  if (!folding) return showPillNow()
+  closeShowcase(folding)
+  void playCurtain(folding, 'close').then(() => {
+    if (!folding.window.isDestroyed()) folding.window.hide()
+    clearCurtain(folding)
+    showPillNow()
+  })
+}
+
+/**
+ * The first window at launch, and what the tray and a second launch bring back: the pill while
+ * the app lives as one and the window is not up, otherwise the window.
+ */
+function showFront(): void {
+  if (launchesAsPill() && !shell?.window.isVisible()) {
+    if (!shell) showMainWindow({ hidden: true })
+    showPillNow()
+    return
+  }
+  showMainWindow()
+}
+
+function showMainWindow(options: { hidden?: boolean } = {}): void {
   if (!shell) {
-    const next = createShell(browserIdentity())
+    const next = createShell(browserIdentity(), options)
     shell = next
     // The Visualizer's strip, if the plugin chose one before this window existed (§22).
     setTrackLoaded(next, getNowPlaying() !== null)
@@ -552,6 +619,11 @@ function showMainWindow(): void {
     setVisualViewAvailable(next, getVisualizer().view !== null)
     if (isDev) checkPageLanguages(next.header, browserIdentity().languages)
     next.window.on('close', (event) => {
+      if (!quitting && launchesAsPill()) {
+        event.preventDefault()
+        foldIntoPill()
+        return
+      }
       if (quitting || !keepsRunningWhenClosed()) return
       // Keep SoundCloud's renderer (and its audio) alive until the user quits. Leave the
       // showcase first: a hidden window left full screen keeps its own Space on macOS.
@@ -561,6 +633,9 @@ function showMainWindow(): void {
     })
     // Windows sends no `before-quit` when it shuts down or logs off, so this says the same:
     // closing now is the end, not a trip to the tray.
+    next.window.on('restore', () => {
+      void playCurtain(next, 'open')
+    })
     next.window.on('session-end', () => {
       quitting = true
     })
@@ -591,6 +666,8 @@ function showMainWindow(): void {
       detachAudioEngine()
       // Nothing of the window is on screen any more, so no visualizer is either.
       forgetVisualPlaces()
+      // The pill only stands in for this window; without it, it would keep the app open.
+      destroyPill()
       // BaseWindow does not own the lifetime of its WebContentsViews.
       for (const view of [
         next.header,
@@ -605,7 +682,10 @@ function showMainWindow(): void {
         next.contextMenu,
         next.status,
         next.lyrics,
-        next.showcase
+        next.showcase,
+        next.sidebar,
+        next.curtain,
+        next.frame
       ]) {
         if (view && !view.webContents.isDestroyed()) view.webContents.close()
       }
@@ -628,8 +708,15 @@ function showMainWindow(): void {
     return
   }
 
+  if (options.hidden) return
+  if (pillVisible()) hidePill()
   if (shell.window.isMinimized()) shell.window.restore()
-  if (!shell.window.isVisible()) shell.window.show()
+  if (!shell.window.isVisible()) {
+    // Shut curtains first, so the window appears behind them, then part them.
+    coverWithCurtain(shell)
+    shell.window.show()
+    void playCurtain(shell, 'open')
+  }
   shell.window.focus()
 }
 
@@ -642,7 +729,9 @@ function registerIpc(): void {
    */
   const fromChrome = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
     shell !== null &&
-    (event.sender === shell.header.webContents || event.sender === shell.embedded?.webContents)
+    (event.sender === shell.header.webContents ||
+      event.sender === shell.embedded?.webContents ||
+      event.sender === shell.sidebar?.webContents)
 
   /**
    * The header drives the window; the settings panel only reads and writes settings, and so does
@@ -655,8 +744,65 @@ function registerIpc(): void {
     event.sender === shell?.settings?.webContents ||
     event.sender === shell?.onboarding?.webContents
 
+  ipcMain.on(CH.sidebarGo, (e, route: unknown) => {
+    if (!shell || !fromChrome(e)) return
+    const url = sidebarUrl(route)
+    // A page load, never a click in SoundCloud's page (CLAUDE.md §7).
+    if (url) void shell.content.webContents.loadURL(url).catch(() => undefined)
+  })
+
+  // Minimize: the curtains meet, then the window folds into the pill (or, launched as a window,
+  // is minimized as usual). They part again when it comes back (`restore`, showMainWindow).
   ipcMain.on(CH.windowMinimize, (e) => {
-    if (fromChrome(e)) shell?.window.minimize()
+    if (!fromChrome(e) || !shell) return
+    if (launchesAsPill()) foldIntoPill()
+    else {
+      const folding = shell
+      void playCurtain(folding, 'close').then(() => {
+        if (!folding.window.isDestroyed()) folding.window.minimize()
+      })
+    }
+  })
+
+  ipcMain.on(CH.toPill, (e) => {
+    if (fromChrome(e)) foldIntoPill()
+  })
+
+  const fromPill = (event: Electron.IpcMainEvent): boolean =>
+    pillView()?.webContents === event.sender
+  ipcMain.on(CH.pillPlayback, (e, action: unknown) => {
+    if (!fromPill(e)) return
+    if (action === 'playPause' || action === 'next' || action === 'previous')
+      pressPlayback(action)
+  })
+  // The pill's right-click menu. Each item has the pill close its curtains first (pillClosing),
+  // then act through pillDone, like its ≡ button.
+  ipcMain.on(CH.pillMenu, (e) => {
+    if (!fromPill(e)) return
+    const closing = (action: PillAction) => () => {
+      const view = pillView()
+      if (view && !view.webContents.isDestroyed()) view.webContents.send(CH.pillClosing, action)
+    }
+    const window = pillWindow()
+    Menu.buildFromTemplate([
+      { label: 'Open ReSound', click: closing('expand') },
+      {
+        label: 'Hide the pill',
+        sublabel: 'The tray icon brings it back',
+        click: closing('hide')
+      },
+      { type: 'separator' },
+      { label: 'Quit ReSound', click: closing('quit') }
+    ]).popup(window ? { window } : {})
+  })
+  ipcMain.on(CH.pillDone, (e, action: unknown) => {
+    if (!fromPill(e) || !isPillAction(action)) return
+    if (action === 'quit') return app.quit()
+    hidePill()
+    if (action === 'expand') showMainWindow()
+  })
+  ipcMain.on(CH.curtainDone, (e) => {
+    if (shell && e.sender === shell.curtain?.webContents) shell.curtainDone?.()
   })
 
   ipcMain.on(CH.windowMaximizeToggle, (e) => {
@@ -667,8 +813,14 @@ function registerIpc(): void {
 
   ipcMain.on(CH.windowClose, (e) => {
     if (!fromChrome(e) || !shell) return
+    // Launched as the pill, closing the window folds it back into the pill (Quit is the pill's
+    // and the tray's). Otherwise the curtains meet first, then the window closes as before;
     // macOS hides the window in its close handler to keep playback running.
-    shell.window.close()
+    if (launchesAsPill()) return foldIntoPill()
+    const closing = shell
+    void playCurtain(closing, 'close').then(() => {
+      if (!closing.window.isDestroyed()) closing.window.close()
+    })
   })
 
   ipcMain.on(CH.menuBarToggle, (e) => {
@@ -822,6 +974,7 @@ function registerIpc(): void {
     shell !== null &&
     [
       shell.header,
+      shell.sidebar,
       shell.settings,
       shell.embedded,
       shell.player,
@@ -830,7 +983,8 @@ function registerIpc(): void {
       shell.lyrics,
       shell.showcase,
       shell.visualView,
-      shell.visualBackdrop
+      shell.visualBackdrop,
+      pillView()
     ].some((view) => view?.webContents === event.sender)
 
   ipcMain.handle(CH.nowPlayingGet, (e) => (fromOurViews(e) ? getNowPlaying() : null))
@@ -1265,6 +1419,7 @@ function broadcastNowPlaying(nowPlaying: NowPlaying | null): void {
   if (!shell) return
   for (const view of [
     shell.header,
+    shell.sidebar,
     shell.settings,
     shell.embedded,
     shell.player,
@@ -1273,7 +1428,8 @@ function broadcastNowPlaying(nowPlaying: NowPlaying | null): void {
     shell.lyrics,
     shell.showcase,
     shell.visualView,
-    shell.visualBackdrop
+    shell.visualBackdrop,
+    pillView()
   ]) {
     if (view && !view.webContents.isDestroyed()) {
       view.webContents.send(CH.nowPlayingChanged, nowPlaying)
@@ -1413,9 +1569,12 @@ function applyChromeTheme(): void {
   // is really there (`shell.glass`), not merely wanted: where Windows refuses it, a cleared bar
   // showed the window's flat colour through a dark wash.
   const glass = shell?.glass ?? false
+  // The Re:Zero themes' accent and roundness reach our own windows too, after the theme's sheet.
+  const capsule = theme && isCapsuleTheme(theme.id) ? capsuleChromeCss(capsuleOptions()) : ''
   setChromeTheme((kind) =>
     [
       theme ? chromeCssFor(theme.sections, kind) : '',
+      capsule,
       glass && kind === 'header' ? glassHeaderCss() : ''
     ]
       .filter(Boolean)
@@ -1423,7 +1582,21 @@ function applyChromeTheme(): void {
   )
 }
 
+/** Settings → Themes → Capsule look, for the Re:Zero themes (src/shared/capsule.ts). */
+function capsuleOptions(): CapsuleOptions {
+  return {
+    accent: settings.get('appearance.capsuleAccent'),
+    customAccent: settings.get('appearance.capsuleCustomAccent'),
+    blur: settings.get('appearance.capsuleBlur'),
+    glass: settings.get('appearance.capsuleGlass'),
+    roundness: settings.get('appearance.capsuleRoundness'),
+    glow: settings.get('appearance.capsuleGlow'),
+    ambient: settings.get('appearance.capsuleAmbient')
+  }
+}
+
 function applyLiveSettings(): void {
+  setSleepTimer(settings.get('general.sleepTimer'))
   // Discord presence belongs to the app rather than to a window, so it is applied before the
   // window check below.
   setPresenceOptions({
@@ -1439,7 +1612,8 @@ function applyLiveSettings(): void {
     applyChromeTheme()
     return
   }
-  shell.content.webContents.setZoomFactor(settings.get('appearance.zoomFactor') / 100)
+  // Smaller than the setting where the window cannot hold SoundCloud's page (window.ts).
+  setPageZoom(shell, settings.get('appearance.zoomFactor') / 100)
   nativeTheme.themeSource = settings.get('appearance.colorScheme')
   applyBlocking()
   // Called after the zoom above, deliberately: the overlay's height and the CSS space it
@@ -1451,9 +1625,11 @@ function applyLiveSettings(): void {
     autoHideHeader: settings.get('appearance.autoHideHeader'),
     fullWidth: settings.get('appearance.fullWidthLayout'),
     theme: selectedTheme(),
+    capsule: isCapsuleTheme(selectedTheme()) ? capsuleCss(capsuleOptions()) : '',
     minimalNavigation: settings.get('appearance.minimalNavigation'),
     background: backgroundOptions(),
     playerButtons: settings.get('appearance.playerButtons'),
+    sidebar: SAFE_MODE ? 'off' : settings.get('appearance.sidebar'),
     glass: glassWanted() ? glassTint(settings.get('appearance.glassTint')) : null
   })
   // The chosen picture travels in its own sheet, and only while it is the background.

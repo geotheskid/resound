@@ -1,0 +1,484 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import type { NavState } from '@shared/ipc'
+  import type { NowPlaying } from '@shared/now-playing'
+  import { routeForPath } from '@shared/sidebar'
+
+  /*
+   * Our navigation rail: a pill of dark glass at the window's left edge. Every entry is a page
+   * load in SoundCloud's view (main checks the route id against src/shared/sidebar.ts), never a
+   * click in SoundCloud's page. Its width says whether it shows names: main sizes the view from
+   * `appearance.sidebar`, so the view needs no setting of its own.
+   */
+
+  type Item = { id: string; label: string; icon: string }
+
+  // 24-unit line icons, drawn at 18px.
+  const DISCOVER: Item[] = [
+    {
+      id: 'home',
+      label: 'Home',
+      icon: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'
+    },
+    { id: 'feed', label: 'Feed', icon: 'M5 6h14M5 12h14M5 18h9' },
+    { id: 'search', label: 'Search', icon: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l4 4' },
+    { id: 'charts', label: 'Charts', icon: 'M6 20V11M12 20V5M18 20v-6' }
+  ]
+  const LIBRARY: Item[] = [
+    { id: 'library', label: 'Library', icon: 'M5 4v16M10 4v16M15 5l4 14' },
+    {
+      id: 'likes',
+      label: 'Likes',
+      icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'
+    },
+    {
+      id: 'playlists',
+      label: 'Playlists',
+      icon: 'M4 6h12M4 11h12M4 16h7M17 14v6M17 20a2 2 0 1 1-2-2'
+    },
+    {
+      id: 'albums',
+      label: 'Albums',
+      icon: 'M12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z'
+    },
+    {
+      id: 'following',
+      label: 'Following',
+      icon: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M17 8v6M14 11h6'
+    },
+    { id: 'history', label: 'History', icon: 'M12 20a8 8 0 1 0-8-8M4 12V7M4 12h5M12 8v4l3 2' }
+  ]
+
+  let nav = $state<NavState>({
+    canGoBack: false,
+    canGoForward: false,
+    loading: false,
+    path: ''
+  })
+  let nowPlaying = $state<NowPlaying | null>(null)
+  let width = $state(window.innerWidth)
+  const wide = $derived(width > 120)
+  const current = $derived(routeForPath(nav.path))
+
+  onMount(() => {
+    const offNav = window.bsc.onNavState((state) => {
+      nav = state
+    })
+    const offNow = window.bsc.onNowPlaying((np) => {
+      nowPlaying = np
+    })
+    void window.bsc.getNowPlaying().then((np) => (nowPlaying = np))
+    const onResize = (): void => {
+      width = window.innerWidth
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      offNav()
+      offNow()
+      window.removeEventListener('resize', onResize)
+    }
+  })
+</script>
+
+{#snippet entry(item: Item)}
+  <button
+    class="item"
+    class:current={current === item.id}
+    aria-current={current === item.id ? 'page' : undefined}
+    title={wide ? undefined : item.label}
+    aria-label={item.label}
+    data-bsc-sidebar-item={item.id}
+    onclick={() => window.bsc.sidebarGo(item.id)}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
+    {#if wide}<span>{item.label}</span>{/if}
+  </button>
+{/snippet}
+
+<nav class="rail" class:wide data-bsc-sidebar aria-label="Pages">
+  <div class="brand" data-bsc-sidebar-brand>
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <mask id="moon">
+          <rect width="48" height="48" fill="#fff" />
+          <circle cx="25" cy="13" r="9" fill="#000" />
+        </mask>
+      </defs>
+      <circle cx="19" cy="18" r="10" class="moon" mask="url(#moon)" />
+      <rect x="10" y="31" width="4" height="9" rx="2" class="bar" />
+      <rect x="17" y="27" width="4" height="13" rx="2" class="bar" />
+      <rect x="24" y="30" width="4" height="10" rx="2" class="bar" />
+      <rect x="31" y="25" width="4" height="15" rx="2" class="bar" />
+    </svg>
+    {#if wide}
+      <div class="name">
+        <span class="rank">#1 Skids</span>
+        <span class="app">ReSound</span>
+      </div>
+    {/if}
+  </div>
+
+  <div class="scroll">
+    {#if wide}<p class="group">Discover</p>{:else}<hr />{/if}
+    {#each DISCOVER as item (item.id)}{@render entry(item)}{/each}
+    {#if wide}<p class="group">Your library</p>{:else}<hr />{/if}
+    {#each LIBRARY as item (item.id)}{@render entry(item)}{/each}
+  </div>
+
+  <div class="tools">
+    <div class="row">
+      <button
+        class="item"
+        title="Lyrics"
+        aria-label="Lyrics"
+        data-bsc-sidebar-item="lyrics"
+        onclick={() => window.bsc.toggleLyrics()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"
+          ><path d="M5 7h14M5 12h10M5 17h6M18 14v6" /></svg
+        >
+      </button>
+      <button
+        class="item"
+        title="Full-screen showcase"
+        aria-label="Full-screen showcase"
+        data-bsc-sidebar-item="showcase"
+        onclick={() => window.bsc.openShowcase()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </svg>
+      </button>
+      <button
+        class="item pill"
+        title="Pill player"
+        aria-label="Fold into the pill player"
+        data-bsc-sidebar-item="pill"
+        onclick={() => window.bsc.toPill()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="8" width="18" height="8" rx="4" />
+          <path d="M10 10.5v3l2.6-1.5z" />
+        </svg>
+      </button>
+      <button
+        class="item"
+        title="Settings"
+        aria-label="Settings"
+        data-bsc-sidebar-item="settings"
+        onclick={() => window.bsc.toggleSettings()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          <path
+            d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"
+          />
+        </svg>
+      </button>
+    </div>
+
+    {#if nowPlaying}
+      <button
+        class="now"
+        class:playing={nowPlaying.playing}
+        title={`${nowPlaying.title} — ${nowPlaying.artist}`}
+        aria-label={`Now playing: ${nowPlaying.title} by ${nowPlaying.artist}. Open the showcase`}
+        data-bsc-sidebar-now
+        onclick={() => window.bsc.openShowcase()}
+      >
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        {#if wide}
+          <span class="track">
+            <span class="title">{nowPlaying.title}</span>
+            <span class="artist">{nowPlaying.artist}</span>
+          </span>
+        {/if}
+      </button>
+    {/if}
+  </div>
+</nav>
+
+<style>
+  :global(html),
+  :global(body) {
+    margin: 0;
+    height: 100%;
+    /* Solid behind the rail: the window shows the desktop through anything transparent. */
+    background: var(--bsc-bg-primary);
+    overflow: hidden;
+    font-family: var(--bsc-font);
+    user-select: none;
+  }
+  :global(#app) {
+    height: 100%;
+  }
+
+  .rail {
+    box-sizing: border-box;
+    height: calc(100% - 20px);
+    margin: 10px 0 10px 10px;
+    width: calc(100% - 20px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 12px 8px;
+    border-radius: 32px;
+    background:
+      linear-gradient(160deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 0%) 45%),
+      color-mix(in srgb, var(--bsc-bg-primary) 88%, transparent);
+    border: 1px solid var(--bsc-border);
+    box-shadow:
+      0 14px 40px rgb(0 0 0 / 50%),
+      0 0 28px color-mix(in srgb, var(--bsc-accent) 14%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 6%);
+    color: var(--bsc-text-primary);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 0 10px;
+  }
+  .wide .brand {
+    justify-content: flex-start;
+    padding-left: 6px;
+  }
+  .mark {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--bsc-accent) 60%, transparent));
+  }
+  .mark .moon {
+    fill: var(--bsc-text-primary);
+  }
+  .mark .bar {
+    fill: var(--bsc-accent);
+  }
+  .name {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    min-width: 0;
+  }
+  .rank {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bsc-accent);
+  }
+  .app {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    scrollbar-width: none;
+  }
+  .group {
+    margin: 10px 0 4px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bsc-text-secondary);
+  }
+  hr {
+    width: 28px;
+    margin: 8px auto;
+    border: none;
+    border-top: 1px solid var(--bsc-border);
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 36px;
+    flex: none;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--bsc-text-secondary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 140ms,
+      color 140ms,
+      box-shadow 140ms;
+  }
+  .wide .item {
+    justify-content: flex-start;
+  }
+  .item:hover {
+    background: var(--bsc-bg-hover);
+    color: var(--bsc-text-primary);
+  }
+  .item:focus-visible {
+    outline: 2px solid var(--bsc-focus);
+    outline-offset: -2px;
+  }
+  .item.current {
+    color: var(--bsc-accent);
+    background: color-mix(in srgb, var(--bsc-accent) 16%, transparent);
+    border-color: color-mix(in srgb, var(--bsc-accent) 38%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--bsc-accent) 22%, transparent);
+  }
+  .item svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .item span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tools {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--bsc-border);
+  }
+  /* The tools: round buttons, side by side on the wide rail, stacked on the narrow one. */
+  .row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .wide .row {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .row .item {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  /* The narrow rail stacks everything, so it packs a little tighter to keep every page in view. */
+  .rail:not(.wide) .item {
+    height: 34px;
+  }
+  .rail:not(.wide) .row {
+    gap: 2px;
+  }
+  .rail:not(.wide) .row .item {
+    width: 38px;
+    height: 34px;
+  }
+  .rail:not(.wide) hr {
+    margin: 5px auto;
+  }
+  .rail:not(.wide) .brand {
+    padding: 2px 0 4px;
+  }
+  .rail:not(.wide) .tools {
+    padding-top: 6px;
+  }
+
+  .now {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 6px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--bsc-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--bsc-accent) 12%, transparent);
+    color: var(--bsc-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .wide .now {
+    justify-content: flex-start;
+  }
+  .now:focus-visible {
+    outline: 2px solid var(--bsc-focus);
+    outline-offset: -2px;
+  }
+  .track {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .track .title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .track .artist {
+    font-size: 12px;
+    color: var(--bsc-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .eq i {
+    width: 3px;
+    height: 30%;
+    border-radius: 2px;
+    background: var(--bsc-accent);
+  }
+  .playing .eq i {
+    animation: bounce 0.9s ease-in-out infinite;
+  }
+  .playing .eq i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .playing .eq i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  @keyframes bounce {
+    0%,
+    100% {
+      height: 30%;
+    }
+    50% {
+      height: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .playing .eq i {
+      animation: none;
+      height: 70%;
+    }
+  }
+</style>

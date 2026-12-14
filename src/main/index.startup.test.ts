@@ -78,6 +78,10 @@ vi.mock('./window', () => ({
   closeSettings: vi.fn(),
   openOnboarding: vi.fn(),
   closeOnboarding: vi.fn(),
+  coverWithCurtain: vi.fn(),
+  playCurtain: () => Promise.resolve(),
+  clearCurtain: vi.fn(),
+  setPageZoom: vi.fn(),
   setContentAppearance: mocks.setContentAppearance,
   setPageTheme: vi.fn(),
   setContentCover: vi.fn(),
@@ -292,7 +296,7 @@ describe('the profile folder', () => {
     await start()
 
     expect(mocks.setName).toHaveBeenCalledOnce()
-    expect(mocks.setName).toHaveBeenCalledWith('BetterSoundCloud')
+    expect(mocks.setName).toHaveBeenCalledWith('ReSound')
     const named = mocks.setName.mock.invocationCallOrder[0]!
     expect(named).toBeLessThan(mocks.settingsGet.mock.invocationCallOrder[0]!)
     expect(named).toBeLessThan(mocks.requestSingleInstanceLock.mock.invocationCallOrder[0]!)
@@ -481,7 +485,7 @@ describe('startup and Widevine', () => {
 
     await vi.waitFor(() => expect(mocks.quit).toHaveBeenCalled())
     expect(mocks.showErrorBox).toHaveBeenCalledWith(
-      'BetterSoundCloud couldn’t start',
+      'ReSound couldn’t start',
       expect.stringContaining('renderer files missing')
     )
   })
