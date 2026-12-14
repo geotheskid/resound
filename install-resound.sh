@@ -25,16 +25,26 @@ if [[ -z "$appimage" ]]; then
   exit 1
 fi
 
-# Unpacked rather than run as an AppImage: an AppImage needs FUSE 2 (libfuse.so.2), which many
-# distributions no longer install. `--appimage-extract` needs no FUSE, and the unpacked app starts
-# faster too.
+# Installed as the AppImage file itself whenever FUSE 2 (libfuse.so.2) is there, because only an
+# AppImage can update itself: electron-updater replaces this file with the new release's. Without
+# FUSE 2 (many distributions no longer install it; on Arch: sudo pacman -S fuse2) it is unpacked
+# instead with `--appimage-extract`, which needs no FUSE, but that copy cannot update itself.
 mkdir -p "$opt" "$apps"
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
-(cd "$work" && "$appimage" --appimage-extract >/dev/null)
-rm -rf "$opt/app" "$opt/ReSound.AppImage"
-mv "$work/squashfs-root" "$opt/app"
-chmod 755 "$opt/app"
+if ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; then
+  rm -rf "$opt/app"
+  install -m 755 "$appimage" "$opt/ReSound.AppImage"
+  exe="$opt/ReSound.AppImage"
+  updates="it updates itself from GitHub releases"
+else
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  (cd "$work" && "$appimage" --appimage-extract >/dev/null)
+  rm -rf "$opt/app" "$opt/ReSound.AppImage"
+  mv "$work/squashfs-root" "$opt/app"
+  chmod 755 "$opt/app"
+  exe="$opt/app/resound"
+  updates="it can't update itself: install fuse2 (sudo pacman -S fuse2) and run this again"
+fi
 
 for size in 16 22 24 32 48 64 128 256 512; do
   mkdir -p "$icons/${size}x${size}/apps"
@@ -50,7 +60,7 @@ Type=Application
 Name=#1 Skids ReSound
 GenericName=SoundCloud Player
 Comment=A glassy, Re:Zero-themed SoundCloud client
-Exec=env -u CHROME_DESKTOP "$opt/app/resound" %U
+Exec=env -u CHROME_DESKTOP "$exe" %U
 Icon=resound
 Terminal=false
 Categories=AudioVideo;Audio;Music;Player;
@@ -60,4 +70,4 @@ EOF
 
 update-desktop-database "$apps" 2>/dev/null || true
 gtk-update-icon-cache -q "$icons" 2>/dev/null || true
-echo "ReSound installed: look for it in your app menu, or run $opt/app/resound"
+echo "ReSound installed: look for it in your app menu, or run $exe ($updates)"

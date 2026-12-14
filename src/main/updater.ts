@@ -94,13 +94,10 @@ function readPackageType(): string | null {
 }
 
 /**
- * ReSound is a fork: BetterSoundCloud's release feed would "update" it back into upstream
- * BetterSoundCloud and drop the Re:Zero theme and everything else added here. Until ReSound has a
- * feed of its own, no copy updates itself; rebuild from source to update. The tests, which check
- * the updater itself, turn it back on with RESOUND_RELEASE_FEED=1.
+ * ReSound's own releases (geotheskid/resound, `publish` in electron-builder.yml): never
+ * BetterSoundCloud's, whose feed would turn ReSound back into upstream.
  */
-const ownReleaseFeed = () => process.env['RESOUND_RELEASE_FEED'] === '1'
-const reach = () => (ownReleaseFeed() ? updateReach(currentKind()) : ('none' as const))
+const reach = () => updateReach(currentKind())
 
 export function getUpdateStatus(): UpdateStatus {
   const shown: UpdateState = reach() === 'none' ? { state: 'not-here' } : state

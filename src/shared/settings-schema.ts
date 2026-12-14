@@ -204,7 +204,7 @@ export const SETTINGS = {
   // installing as well as checking (main/updater.ts).
   'general.checkForUpdates': {
     kind: 'boolean',
-    default: false,
+    default: true,
     label: 'Update automatically',
     section: 'general',
     statusFrom: 'updates',
@@ -879,7 +879,7 @@ export function coerceAll(input: Partial<Record<string, unknown>>): Settings {
 }
 
 /** The version `upgradeValues` brings stored settings up to. */
-export const SETTINGS_VERSION = 3
+export const SETTINGS_VERSION = 4
 
 /**
  * Carry stored values forward from an older settings version, one step per version, oldest
@@ -917,6 +917,12 @@ export function upgradeValues(
     (theme === undefined || (typeof theme === 'string' && inherited.includes(theme)))
   ) {
     next['appearance.theme'] = 'rezero'
+  }
+  // 4: ReSound updates from its own releases. Before that every copy was kept from updating
+  // (the only feed was BetterSoundCloud's) and the switch defaulted to off, so it is turned on
+  // once; anyone who turns it off again keeps it off.
+  if (from < 4 && next['general.checkForUpdates'] === false) {
+    next['general.checkForUpdates'] = true
   }
   return next
 }

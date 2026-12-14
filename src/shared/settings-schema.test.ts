@@ -142,7 +142,7 @@ describe('coerce', () => {
   it('falls back to the default for the wrong type', () => {
     expect(coerce('appearance.zoomFactor', 'big')).toBe(100)
     expect(coerce('general.minimizeToTray', 'true')).toBe(false)
-    expect(coerce('general.checkForUpdates', null)).toBe(false)
+    expect(coerce('general.checkForUpdates', null)).toBe(true)
   })
 
   it('rejects NaN and Infinity', () => {
@@ -229,6 +229,15 @@ describe('applies', () => {
 })
 
 describe('upgradeValues', () => {
+  it('turns automatic updates on once, for ReSound’s own releases (version 4)', () => {
+    expect(upgradeValues(3, { 'general.checkForUpdates': false })).toEqual({
+      'general.checkForUpdates': true
+    })
+    expect(upgradeValues(4, { 'general.checkForUpdates': false })).toEqual({
+      'general.checkForUpdates': false
+    })
+  })
+
   it('moves Minimal navigation from the theme list onto its own switch', () => {
     // It was a theme until settings version 2; the page keeps its navigation as it was.
     expect(

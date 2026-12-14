@@ -6,7 +6,6 @@ import type { UpdateStatus } from '@shared/updates'
 
 // ReSound turns its updater off (no release feed of its own yet); these tests check the updater
 // itself, so they turn it back on.
-process.env['RESOUND_RELEASE_FEED'] = '1'
 
 /*
  * The updater against a fake electron-updater. updater.ts keeps its state at module level and

@@ -32,8 +32,9 @@ tray and themes and plugins of your own.
   at the end of the current track. It is reset to Off on quit.
 - A new icon, and its own name and profile (`~/.config/ReSound`). It does not share a sign-in
   with BetterSoundCloud and runs beside it without a clash.
-- **Updates are off.** BetterSoundCloud's release feed would replace ReSound with upstream. To
-  update, rebuild from source.
+- **Updates come from [geotheskid/resound](https://github.com/geotheskid/resound/releases)**,
+  never BetterSoundCloud's feed. The installed AppImage downloads a new release in the background
+  and installs it when you quit (Settings → General → **Update automatically**).
 
 ## The pill player
 
@@ -89,10 +90,28 @@ npm run dist:linux        # or: npx electron-vite build && npx electron-builder 
 
 `./install-resound.sh --uninstall` removes it.
 
+The installer installs the AppImage itself, which is what lets it update itself. That needs FUSE 2
+(`sudo pacman -S fuse2` on Arch); without it the installer unpacks the app instead, and that copy
+can't update itself.
+
+## Releasing an update
+
+1. Raise `version` in `package.json` (and `package-lock.json`: `npm install --package-lock-only`)
+   and add its entry at the top of `CHANGELOG.md`.
+2. Commit, push, then tag and push the tag:
+
+```bash
+git tag -a v0.9.3 -m "ReSound 0.9.3" && git push origin v0.9.3
+```
+
+GitHub Actions (`.github/workflows/release.yml`) checks, tests and builds the AppImage and
+publishes the release with its `latest-linux.yml`. Installed copies check for it 10 seconds after
+starting and every 12 hours after that.
+
 To run without installing:
 
 ```bash
-env -u CHROME_DESKTOP ./release/ReSound-0.9.0-linux-x86_64.AppImage
+env -u CHROME_DESKTOP ./release/ReSound-*-linux-x86_64.AppImage
 ```
 
 ## Make your own variant

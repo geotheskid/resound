@@ -2,6 +2,14 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.9.2
+
+- **ReSound updates itself.** The AppImage checks this repository's releases, downloads a new
+  version in the background and installs it when you quit. **Update automatically** (Settings →
+  General) is now on, and turned on once for anyone who had it off. 0.9.1 couldn't update itself.
+- The installer installs the AppImage itself when FUSE 2 is there (`sudo pacman -S fuse2`), since
+  only an AppImage can update itself.
+
 ## 0.9.1
 
 The first release of **#1 Skids ReSound**, a fork of BetterSoundCloud.
@@ -13,7 +21,7 @@ The first release of **#1 Skids ReSound**, a fork of BetterSoundCloud.
   apps, with the track, previous, play and next. **≡** opens the full window behind closing
   curtains; right-click it to hide it or quit.
 - **Pick your colour** in the setup screens instead of a theme.
-- **Updates come from this repository** (geotheskid/resound): the AppImage updates itself.
+- Release builds and links point at this repository (geotheskid/resound).
 - Fixed: tile captions cut off, an empty column beside the page, and the play bar's edge showing
   with no track loaded.
 
