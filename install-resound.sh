@@ -30,7 +30,9 @@ fi
 # FUSE 2 (many distributions no longer install it; on Arch: sudo pacman -S fuse2) it is unpacked
 # instead with `--appimage-extract`, which needs no FUSE, but that copy cannot update itself.
 mkdir -p "$opt" "$apps"
-if ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; then
+# Not `grep -q`: it stops reading early, ldconfig dies on the closed pipe, and with pipefail the
+# whole test reads false even with FUSE 2 there.
+if ldconfig -p 2>/dev/null | grep 'libfuse\.so\.2' >/dev/null; then
   rm -rf "$opt/app"
   install -m 755 "$appimage" "$opt/ReSound.AppImage"
   exe="$opt/ReSound.AppImage"
