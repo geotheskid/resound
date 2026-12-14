@@ -2,6 +2,19 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.11.1
+
+Fixes for overlapping and spacing in the window.
+
+- The sidebar's now-playing capsule no longer shows a pink circle over the artist's name, which
+  had cut it down to a few letters. The recently played artists' faces had borrowed its style.
+- The header's glass capsule now ends before the window buttons, which sit in a capsule of their
+  own. Before, it stopped partway through the close button.
+- The page's scrollbar stays between the header and the play bar, instead of running up beside
+  the window buttons.
+- The play bar's capsule is less see-through, and the page fades out beneath it, so covers no
+  longer peek out above and below it.
+
 ## 0.11.0
 
 The "rival Spotify" update: 60 new features. Your listening gets stats and a Wrapped. There is a

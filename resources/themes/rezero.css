@@ -140,6 +140,13 @@ html body[class] {
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgb(var(--rz-accent-rgb) / 55%);
 }
+/* The page's own scrollbar stays between the header and the play bar: from the very top it ran
+   up beside the window buttons, and to the bottom under the bar (seen 2026-12-14). */
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  margin-top: 52px;
+  margin-bottom: 64px;
+}
 
 /* ── Surfaces that let the night show through ───────────────────────────────────────────── */
 .l-container.l-content,
@@ -366,7 +373,7 @@ input[type='search']:focus {
   inset: 3px 6px;
   z-index: -1;
   border-radius: var(--rz-pill);
-  background: rgb(8 7 13 / calc(var(--rz-glass-alpha) + 0.25)) var(--rz-sheen);
+  background: rgb(8 7 13 / calc(var(--rz-glass-alpha) + 0.38)) var(--rz-sheen);
   backdrop-filter: blur(calc(var(--rz-blur) + 6px)) saturate(1.5);
   border: 1px solid var(--rz-edge);
   box-shadow:
@@ -376,6 +383,18 @@ input[type='search']:focus {
 }
 .playControls__elements {
   padding-inline: 22px !important;
+}
+/* Under the floating capsule the page fades into the night, so rows scrolling past never show
+   in the gaps above and below it (seen 2026-12-14: covers peeked out under the bar). */
+.playControls.m-visible .playControls__bg {
+  background: linear-gradient(
+    180deg,
+    rgb(5 5 7 / 0%) 0,
+    rgb(5 5 7 / 88%) 40%,
+    rgb(5 5 7) 100%
+  ) !important;
+  height: calc(100% + 18px) !important;
+  top: -18px !important;
 }
 
 /* The progress line: a glowing thread, accent to second accent. */

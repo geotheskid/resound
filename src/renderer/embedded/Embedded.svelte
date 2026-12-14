@@ -85,7 +85,9 @@
     justify-content: flex-end;
     gap: 2px;
     height: 100vh;
-    padding-right: 6px;
+    padding-right: 12px;
+    box-sizing: border-box;
+    position: relative;
     /* SoundCloud's header is dark in both of its themes, so the glyphs are light here
        regardless of our own appearance setting. */
     color: #f2f2f2;
@@ -99,6 +101,29 @@
 
   .embedded.unfocused {
     color: #8a8a8a;
+  }
+
+  /* ReSound: the window buttons sit in a glass capsule of their own, beside the header's, at
+     the same height (the header's is inset 4px top and 2px bottom of its 46). */
+  .embedded::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 8.7%;
+    bottom: 4.3%;
+    /* Four 30px buttons and their 2px gaps, with 8px either side. */
+    right: 4px;
+    width: 142px;
+    border-radius: 999px;
+    background: rgb(8 7 13 / 85%);
+    border: 1px solid rgb(255 255 255 / 9%);
+    box-shadow: 0 8px 30px rgb(0 0 0 / 45%);
+    pointer-events: none;
+  }
+  .embedded.light::before {
+    background: rgb(255 255 255 / 85%);
+    border-color: rgb(0 0 0 / 8%);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
   }
 
   /* SoundCloud's own dark grey for controls on a light page. */

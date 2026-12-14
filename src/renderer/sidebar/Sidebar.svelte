@@ -237,7 +237,7 @@
       <div class="artists" class:column={!wide}>
         {#each artists as artist (artist.slug)}
           <button
-            class="artist"
+            class="face"
             title={artist.name}
             aria-label={`Open ${artist.name}`}
             data-bsc-sidebar-artist
@@ -746,7 +746,7 @@
     align-items: center;
     padding: 4px 0 8px;
   }
-  .artist {
+  .face {
     width: 34px;
     height: 34px;
     padding: 0;
@@ -760,15 +760,15 @@
       transform 160ms;
     cursor: pointer;
   }
-  .artist:hover {
+  .face:hover {
     box-shadow: 0 0 0 2px var(--bsc-accent);
     transform: scale(1.08);
   }
-  .artist:focus-visible {
+  .face:focus-visible {
     outline: 2px solid var(--bsc-focus);
     outline-offset: 2px;
   }
-  .artist img {
+  .face img {
     width: 100%;
     height: 100%;
     object-fit: cover;

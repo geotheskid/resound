@@ -211,7 +211,15 @@ export function buildContentCss({
     rules.push(
       `.header__inner { padding-right: ${reserve}px !important; }
        .header { -webkit-app-region: drag; }
-       .header * { -webkit-app-region: no-drag; }`
+       .header * { -webkit-app-region: no-drag; }`,
+      // A theme's capsule drawn on the header (rezero.css's ::before) ends before our window
+      // buttons, which carry a capsule of their own: drawn across them, it stopped 18px short
+      // of the window's edge (the page is a scrollbar narrower) and cut the close button in
+      // half (seen 2026-12-14). Nothing is drawn where a theme has no ::before.
+      // The buttons' capsule starts 146 of the overlay's 184 window pixels from the edge; the
+      // header's ends 8px before it, counting the page's 10px scrollbar. `reserve` is the
+      // overlay's width in CSS pixels, so the same share of it holds at any zoom.
+      `.header__inner::before { right: ${Math.round((reserve * 146) / 184) - 2}px !important; }`
     )
   }
 
