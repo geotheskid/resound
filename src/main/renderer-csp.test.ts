@@ -29,7 +29,9 @@ const EXCEPTIONS: Record<string, string> = {
   // The playing track's artwork, on the Discord card's preview and the Background's tile.
   settings: ARTWORK(STANDARD),
   // The pill player shows the playing track's artwork.
-  pill: ARTWORK(STANDARD)
+  pill: ARTWORK(STANDARD),
+  // The sidebar's now-playing card shows the playing track's artwork.
+  sidebar: ARTWORK(STANDARD)
 }
 
 const RENDERER = join(import.meta.dirname, '../renderer')

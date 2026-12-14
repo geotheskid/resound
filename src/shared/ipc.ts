@@ -55,6 +55,15 @@ export const CH = {
   // main <-> the curtain view over the main window
   curtainPlay: 'curtain:play',
   curtainDone: 'curtain:done',
+  // pill -> main: ReSound's own volume, from its wheel and its buttons (main/playback.ts)
+  pillVolume: 'pill:volume',
+  // pill -> main: open the full window with Settings → Customize
+  pillCustomize: 'pill:customize',
+  // main -> pill, curtain, sidebar: the playing cover's colour ("Match the artwork"), or null
+  artworkColourChanged: 'look:artwork-colour',
+  artworkColourGet: 'look:artwork-colour-get',
+  // main -> settings: open on this section (the pill's "Customize")
+  settingsOpenSection: 'settings:open-section',
 
   // main -> chrome
   navStateChanged: 'nav:state-changed',
@@ -79,6 +88,7 @@ export const CH = {
   pageTheme: 'page:theme',
   pageThemeChanged: 'page:theme-changed',
   settingsSet: 'settings:set',
+  settingsSetMany: 'settings:set-many',
   settingsChanged: 'settings:changed',
 
   // main -> the right-click menu overlay, then the overlay -> main
@@ -246,6 +256,11 @@ export type ChromeApi = {
 
   getSettings(): Promise<Settings>
   setSetting(key: SettingKey, value: unknown): Promise<Settings>
+  /**
+   * Several settings in one go, applied once (a Customize preset): each is checked like
+   * `setSetting`'s, and unknown keys are dropped. Answers the snapshot after.
+   */
+  setSettings(values: Partial<Record<SettingKey, unknown>>): Promise<Settings>
   onSettingsChanged(cb: (settings: Settings) => void): () => void
 
   /** Themes found on disk, built-in first, read fresh each time. */
@@ -449,6 +464,20 @@ export type ChromeApi = {
   onCurtain(cb: (mode: 'open' | 'close' | 'cover') => void): () => void
   /** The curtain view: the curtains have finished moving. */
   curtainDone(): void
+
+  /**
+   * The pill only: turn ReSound's own volume up, down, or mute it. Answers the level it landed
+   * on (0 to 1) and whether it is muted, or null where volume cannot be changed here.
+   */
+  pillVolume(action: 'up' | 'down' | 'mute'): Promise<{ level: number; muted: boolean } | null>
+  /** The pill only: open the full window on Settings → Customize. */
+  pillCustomize(): void
+  /** The playing cover's colour as `#rrggbb`, or null: the pill, the curtains and the sidebar. */
+  getArtworkColour(): Promise<string | null>
+  /** Pushed to the pill, the curtains and the sidebar whenever the cover's colour changes. */
+  onArtworkColour(cb: (colour: string | null) => void): () => void
+  /** Pushed to Settings: show this section (from the pill's "Customize"). */
+  onSettingsOpenSection(cb: (section: string) => void): () => void
 
   /** Open the lyrics pane, or close it if it is open. From the player-bar button. */
   toggleLyrics(): void

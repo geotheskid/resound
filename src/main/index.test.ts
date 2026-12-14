@@ -113,7 +113,14 @@ vi.mock('./pill', () => ({
   destroyPill: vi.fn(),
   pillView: () => null,
   pillVisible: () => false,
-  pillWindow: () => null
+  pillWindow: () => null,
+  setPillSize: vi.fn(),
+  setPillIdleHidden: vi.fn()
+}))
+// "Match the artwork" fetches the cover through the page's session: nothing to fetch here.
+vi.mock('./artwork-accent', () => ({
+  artworkAccent: () => null,
+  noteArtwork: vi.fn()
 }))
 // The shortcuts and playback control: the real ones register system-wide keys, load the native
 // media helper and ask Linux's D-Bus and sound server, none of which a test should do.
@@ -220,6 +227,7 @@ function makeShell() {
     window: Object.assign(new EventEmitter(), {
       isMinimized: () => true,
       isVisible: () => false,
+      isDestroyed: () => false,
       restore: vi.fn(),
       show: vi.fn(),
       hide: vi.fn(),
@@ -277,7 +285,8 @@ describe('main window lifecycle', () => {
     app.emit('activate')
     expect(mocks.createShell).toHaveBeenCalledTimes(4)
     expect(current.window.restore).toHaveBeenCalledOnce()
-    expect(current.window.show).toHaveBeenCalledOnce()
+    // Shown a moment later, once the curtains have painted themselves shut over it.
+    await vi.waitFor(() => expect(current.window.show).toHaveBeenCalledOnce())
     expect(current.window.focus).toHaveBeenCalledOnce()
     expect(mocks.createTray).toHaveBeenCalledOnce()
 

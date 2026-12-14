@@ -20,6 +20,7 @@
   import Plugins from './Plugins.svelte'
   import Themes from './Themes.svelte'
   import Background from './Background.svelte'
+  import LookPresets from './LookPresets.svelte'
   import Reset from './Reset.svelte'
   import BrowserSession from './BrowserSession.svelte'
   import Switch from './Switch.svelte'
@@ -73,6 +74,9 @@
     // A painter's palette with its three dabs.
     themes:
       'M12 4a8 8 0 1 0 0 16c1 0 1.5-.6 1.5-1.4 0-.8-.6-1.2-.6-2 0-.9.7-1.6 1.6-1.6H17a3 3 0 0 0 3-3c0-4.4-3.6-8-8-8zM8 11h.01M10.5 7.5h.01M15 8h.01',
+    // Sparkles: make it yours.
+    customize:
+      'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
     // A card speaking: presence.
     discord:
       'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9h8M8 12h5',
@@ -333,6 +337,10 @@
     const stopWatching = window.bsc.onSettingsChanged((s) => {
       values = s
     })
+    // The pill's "Customize…": opened on that section.
+    const stopSection = window.bsc.onSettingsOpenSection((section) => {
+      if ((SECTIONS as readonly string[]).includes(section)) showSection(section as Section)
+    })
     // Subscribe first, then read, so no change slips between the two.
     const stopShortcuts = window.bsc.onShortcutStatus((status) => {
       shortcutStatus = status
@@ -342,6 +350,7 @@
     return () => {
       window.removeEventListener('keydown', onKey)
       stopWatching()
+      stopSection()
       stopShortcuts()
     }
   })
@@ -873,6 +882,8 @@
           {:else}
             <!-- The card Discord shows your friends, filled with what is playing now. -->
             {#if active === 'discord'}<DiscordCard {values} />{/if}
+            <!-- One-click looks first, then every Customize setting under them. -->
+            {#if active === 'customize'}<LookPresets {values} />{/if}
             {@render sectionRows(active)}
             {#if active === 'advanced'}
               <h2 class="group">Your sign-in and data</h2>

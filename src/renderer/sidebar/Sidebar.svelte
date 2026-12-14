@@ -3,6 +3,8 @@
   import type { NavState } from '@shared/ipc'
   import type { NowPlaying } from '@shared/now-playing'
   import { routeForPath } from '@shared/sidebar'
+  import type { Settings } from '@shared/settings-schema'
+  import { DENSITY_ITEM, motionMs } from '@shared/look'
 
   /*
    * Our navigation rail: a pill of dark glass at the window's left edge. Every entry is a page
@@ -60,7 +62,41 @@
   const wide = $derived(width > 120)
   const current = $derived(routeForPath(nav.path))
 
+  // Settings → Customize: how the rail is laid out and how it moves.
+  let values = $state<Settings | null>(null)
+  const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const motion = $derived(systemReduced ? 'off' : (values?.['look.motion'] ?? 'full'))
+  const speed = $derived(values?.['look.speed'] ?? 100)
+  const itemHeight = $derived(DENSITY_ITEM[values?.['look.density'] ?? 'comfortable'])
+  const gap = $derived(values?.['look.frameGap'] ?? 10)
+  const onRight = $derived(values?.['look.sidebarSide'] === 'right')
+  const headings = $derived(values?.['look.sidebarHeadings'] ?? true)
+  const brand = $derived(values?.['look.sidebarBrand'] ?? true)
+  const nowArt = $derived(values?.['look.sidebarNowPlaying'] ?? true)
+  const sliding = $derived((values?.['look.sidebarIndicator'] ?? true) && motion !== 'off')
+  const press = $derived((values?.['look.pressFeedback'] ?? true) && motion !== 'off')
+  const equaliser = $derived(values?.['look.equaliser'] ?? 'bars')
+
+  // The sliding highlight: it sits behind the current page's entry and glides to the next one.
+  let scroller = $state<HTMLElement | null>(null)
+  let indicator = $state<{ top: number; height: number } | null>(null)
+  $effect(() => {
+    void current
+    void itemHeight
+    void headings
+    void wide
+    if (!scroller) return
+    requestAnimationFrame(() => {
+      const el = scroller?.querySelector<HTMLElement>('.item.current')
+      indicator = el ? { top: el.offsetTop, height: el.offsetHeight } : null
+    })
+  })
+
   onMount(() => {
+    const offSettings = window.bsc.onSettingsChanged((s) => {
+      values = s
+    })
+    void window.bsc.getSettings().then((s) => (values = s))
     const offNav = window.bsc.onNavState((state) => {
       nav = state
     })
@@ -73,6 +109,7 @@
     }
     window.addEventListener('resize', onResize)
     return () => {
+      offSettings()
       offNav()
       offNow()
       window.removeEventListener('resize', onResize)
@@ -95,33 +132,53 @@
   </button>
 {/snippet}
 
-<nav class="rail" class:wide data-bsc-sidebar aria-label="Pages">
-  <div class="brand" data-bsc-sidebar-brand>
-    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
-      <defs>
-        <mask id="moon">
-          <rect width="48" height="48" fill="#fff" />
-          <circle cx="25" cy="13" r="9" fill="#000" />
-        </mask>
-      </defs>
-      <circle cx="19" cy="18" r="10" class="moon" mask="url(#moon)" />
-      <rect x="10" y="31" width="4" height="9" rx="2" class="bar" />
-      <rect x="17" y="27" width="4" height="13" rx="2" class="bar" />
-      <rect x="24" y="30" width="4" height="10" rx="2" class="bar" />
-      <rect x="31" y="25" width="4" height="15" rx="2" class="bar" />
-    </svg>
-    {#if wide}
-      <div class="name">
-        <span class="rank">#1 Skids</span>
-        <span class="app">ReSound</span>
-      </div>
-    {/if}
-  </div>
+<nav
+  class="rail"
+  class:wide
+  class:right={onRight}
+  class:press
+  class:sliding
+  class:still={motion === 'off'}
+  style:--item-h={`${itemHeight}px`}
+  style:--gap={`${gap}px`}
+  style:--ms={`${motionMs(260, { motion, speed })}ms`}
+  data-bsc-sidebar
+  aria-label="Pages"
+>
+  {#if brand}<div class="brand" data-bsc-sidebar-brand>
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <mask id="moon">
+            <rect width="48" height="48" fill="#fff" />
+            <circle cx="25" cy="13" r="9" fill="#000" />
+          </mask>
+        </defs>
+        <circle cx="19" cy="18" r="10" class="moon" mask="url(#moon)" />
+        <rect x="10" y="31" width="4" height="9" rx="2" class="bar" />
+        <rect x="17" y="27" width="4" height="13" rx="2" class="bar" />
+        <rect x="24" y="30" width="4" height="10" rx="2" class="bar" />
+        <rect x="31" y="25" width="4" height="15" rx="2" class="bar" />
+      </svg>
+      {#if wide}
+        <div class="name">
+          <span class="rank">#1 Skids</span>
+          <span class="app">ReSound</span>
+        </div>
+      {/if}
+    </div>{/if}
 
-  <div class="scroll">
-    {#if wide}<p class="group">Discover</p>{:else}<hr />{/if}
+  <div class="scroll" bind:this={scroller}>
+    {#if sliding && indicator}
+      <span
+        class="indicator"
+        style:transform={`translateY(${indicator.top}px)`}
+        style:height={`${indicator.height}px`}
+        aria-hidden="true"
+      ></span>
+    {/if}
+    {#if wide && headings}<p class="group">Discover</p>{:else if brand}<hr />{/if}
     {#each DISCOVER as item (item.id)}{@render entry(item)}{/each}
-    {#if wide}<p class="group">Your library</p>{:else}<hr />{/if}
+    {#if wide && headings}<p class="group">Your library</p>{:else}<hr />{/if}
     {#each LIBRARY as item (item.id)}{@render entry(item)}{/each}
   </div>
 
@@ -186,7 +243,18 @@
         data-bsc-sidebar-now
         onclick={() => window.bsc.openShowcase()}
       >
-        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        {#if nowArt && nowPlaying.artwork}
+          <span class="cover" aria-hidden="true">
+            {#key nowPlaying.artwork}
+              <img src={nowPlaying.artwork} alt="" draggable="false" />
+            {/key}
+            {#if equaliser !== 'off'}<span class="eq {equaliser} on-cover"
+                ><i></i><i></i><i></i></span
+              >{/if}
+          </span>
+        {:else if equaliser !== 'off'}
+          <span class="eq {equaliser}" aria-hidden="true"><i></i><i></i><i></i></span>
+        {/if}
         {#if wide}
           <span class="track">
             <span class="title">{nowPlaying.title}</span>
@@ -203,8 +271,8 @@
   :global(body) {
     margin: 0;
     height: 100%;
-    /* Solid behind the rail: the window shows the desktop through anything transparent. */
-    background: var(--bsc-bg-primary);
+    /* Clear: the frame view under it is the window's colour (Customize → Frame colour). */
+    background: transparent;
     overflow: hidden;
     font-family: var(--bsc-font);
     user-select: none;
@@ -215,9 +283,9 @@
 
   .rail {
     box-sizing: border-box;
-    height: calc(100% - 20px);
-    margin: 10px 0 10px 10px;
-    width: calc(100% - 20px);
+    height: calc(100% - 2 * var(--gap));
+    margin: var(--gap) 0 var(--gap) var(--gap);
+    width: calc(100% - 2 * var(--gap));
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -235,6 +303,9 @@
     color: var(--bsc-text-primary);
   }
 
+  .rail.right {
+    margin: var(--gap) var(--gap) var(--gap) 0;
+  }
   .brand {
     display: flex;
     align-items: center;
@@ -278,6 +349,7 @@
   }
 
   .scroll {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -302,11 +374,13 @@
   }
 
   .item {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    height: 36px;
+    height: var(--item-h);
     flex: none;
     padding: 0 12px;
     border: 1px solid transparent;
@@ -320,7 +394,39 @@
     transition:
       background-color 140ms,
       color 140ms,
-      box-shadow 140ms;
+      box-shadow 140ms,
+      transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .press .item:active,
+  .press .now:active {
+    transform: scale(0.94);
+  }
+  .item svg {
+    transition: transform var(--ms) cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .rail:not(.still) .item:hover svg {
+    transform: scale(1.12);
+  }
+  /* The sliding highlight, drawn once behind the entries; the current entry then wears none. */
+  .indicator {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bsc-accent) 16%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--bsc-accent) 38%, transparent),
+      0 0 18px color-mix(in srgb, var(--bsc-accent) 22%, transparent);
+    transition:
+      transform var(--ms) cubic-bezier(0.34, 1.3, 0.64, 1),
+      height var(--ms);
+    pointer-events: none;
+  }
+  .sliding .item.current {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
   }
   .wide .item {
     justify-content: flex-start;
@@ -382,14 +488,14 @@
   }
   /* The narrow rail stacks everything, so it packs a little tighter to keep every page in view. */
   .rail:not(.wide) .item {
-    height: 34px;
+    height: calc(var(--item-h) - 2px);
   }
   .rail:not(.wide) .row {
     gap: 2px;
   }
   .rail:not(.wide) .row .item {
     width: 38px;
-    height: 34px;
+    height: calc(var(--item-h) - 2px);
   }
   .rail:not(.wide) hr {
     margin: 5px auto;
@@ -459,6 +565,81 @@
   }
   .playing .eq i {
     animation: bounce 0.9s ease-in-out infinite;
+  }
+  .playing .eq.wave i {
+    animation-name: wave;
+  }
+  .eq.wave,
+  .eq.dots {
+    align-items: center;
+  }
+  .eq.dots i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+  }
+  .playing .eq.dots i {
+    animation-name: dot;
+  }
+  .still .playing .eq i {
+    animation: none;
+    height: 70%;
+  }
+  @keyframes wave {
+    0%,
+    100% {
+      height: 25%;
+    }
+    50% {
+      height: 85%;
+    }
+  }
+  @keyframes dot {
+    0%,
+    100% {
+      opacity: 0.3;
+      transform: translateY(1px);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+  /* The playing cover, round, with the equaliser over it. */
+  .cover {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bsc-accent) 45%, transparent);
+  }
+  .cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: cover-in var(--ms) ease-out;
+  }
+  .eq.on-cover {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    padding: 9px;
+    justify-content: center;
+    background: rgb(0 0 0 / 45%);
+  }
+  .eq.on-cover i {
+    background: #fff;
+  }
+  @keyframes cover-in {
+    from {
+      opacity: 0;
+      transform: scale(1.15);
+    }
   }
   .playing .eq i:nth-child(2) {
     animation-delay: -0.3s;

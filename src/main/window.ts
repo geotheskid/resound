@@ -148,7 +148,7 @@ export type Shell = {
   pageX: number
   /**
    * Where SoundCloud's page sits, in window pixels: a rounded panel inside the window's black
-   * frame (FRAME_GAP all round, the sidebar on its left). Every view over the page is placed
+   * frame (frameGap all round, the sidebar on its left). Every view over the page is placed
    * against this, never the window's edges, so none can drift off the panel. Set by layout().
    */
   page: { x: number; y: number; width: number; height: number }
@@ -221,6 +221,11 @@ export type Shell = {
   theme: string
   /** The Re:Zero themes' tuning variables (capsuleCss), or empty. Held like `theme`. */
   capsule: string
+  /** Settings → Customize for SoundCloud's page (lookPageCss), after the theme, or empty. */
+  look: string
+  /** The frame's own sheet (frameCss), and the key it was inserted under. */
+  frameCss: string
+  frameKey: string | null
   /** Whether the Minimal navigation switch is on. Held for the reload handler, like `theme`. */
   minimalNavigation: boolean
   /**
@@ -334,7 +339,14 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
   // `fullScreen: false`: full screen is only ever the showcase's, which is gone on the next
   // launch. Left at the library's default, quitting with the showcase open relaunched the app
   // full screen with nothing in it but SoundCloud.
-  const state = windowStateKeeper({ defaultWidth: 1366, defaultHeight: 768, fullScreen: false })
+  // `maximize: false` while it starts hidden (launched as the pill): restoring a maximized window
+  // calls maximize(), which on Linux shows it, so the window came up beside the pill (2026-12-14).
+  const state = windowStateKeeper({
+    defaultWidth: 1366,
+    defaultHeight: 768,
+    fullScreen: false,
+    maximize: !options.hidden
+  })
 
   // Never larger than the screen can hold with room round it. A window asked for at the default
   // 1366×768 on a 1366×768 screen was shrunk by Hyprland as it appeared, and Electron never heard:
@@ -413,6 +425,11 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
   })
   frame.setBackgroundColor(FRAME_COLOUR)
   void frame.webContents.loadURL('about:blank')
+  frame.webContents.on('did-finish-load', () => {
+    // A fresh document has none of the old sheets: the key is forgotten, the sheet put back.
+    shell.frameKey = null
+    void insertFrameCss(shell)
+  })
   window.contentView.addChildView(frame)
   window.contentView.addChildView(content)
   window.contentView.addChildView(header)
@@ -480,6 +497,9 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     fullWidthLayout: false,
     theme: NO_THEME,
     capsule: '',
+    look: '',
+    frameCss: '',
+    frameKey: null,
     minimalNavigation: false,
     identity,
     layout: () => {}
@@ -560,23 +580,28 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     // its player bar (to the bottom while no track has brought that bar up). It goes with the page.
     // SoundCloud's page is moved to the right of it rather than padded: SoundCloud then lays out
     // for the room it really has, instead of a fixed-width column overflowing the window.
-    const pageX = shell.sidebar && !pageHidden ? sidebarWidth(sidebarStyleAt(shell, width)) : 0
+    const pageX = shell.sidebar && !pageHidden ? railWidth(sidebarStyleAt(shell, width)) : 0
     shell.pageX = pageX
     if (shell.sidebar) {
       shell.sidebar.setVisible(!pageHidden)
-      shell.sidebar.setBounds({ x: 0, y: strip, width: pageX, height: height - strip })
+      shell.sidebar.setBounds({
+        x: sidebarOnRight ? width - pageX : 0,
+        y: strip,
+        width: pageX,
+        height: height - strip
+      })
     }
     // The page: a rounded panel in the frame, beside the rail (whose own margin is the gap).
-    const pageLeft = pageX > 0 ? pageX : FRAME_GAP
+    const railRoom = pageX > 0 ? pageX : frameGap
     const page = {
-      x: pageLeft,
-      y: strip + FRAME_GAP,
-      width: Math.max(0, width - pageLeft - FRAME_GAP),
-      height: Math.max(0, height - strip - 2 * FRAME_GAP)
+      x: sidebarOnRight ? frameGap : railRoom,
+      y: strip + frameGap,
+      width: Math.max(0, width - railRoom - frameGap),
+      height: Math.max(0, height - strip - 2 * frameGap)
     }
     shell.page = page
     content.setBounds(page)
-    content.setBorderRadius(PAGE_RADIUS)
+    content.setBorderRadius(pageRadius)
     // Settings and the welcome only exist while open, so check before resizing them. Always
     // under our bar.
     if (shell.settings) fitBelowHeader(window, shell.settings, HEADER_HEIGHT)
@@ -587,7 +612,7 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     // The page-status view covers exactly what SoundCloud's page does, corners and all.
     if (shell.status) {
       shell.status.setBounds(page)
-      shell.status.setBorderRadius(PAGE_RADIUS)
+      shell.status.setBorderRadius(pageRadius)
     }
     if (shell.embedded) {
       // With the header hidden until pointed at, our window buttons hide and come back with it.
@@ -660,7 +685,7 @@ export function createShell(identity: Identity, options: { hidden?: boolean } = 
     if (shell.visualBackdrop) {
       shell.visualBackdrop.setVisible(backdropDrawn)
       shell.visualBackdrop.setBounds(page)
-      shell.visualBackdrop.setBorderRadius(PAGE_RADIUS)
+      shell.visualBackdrop.setBorderRadius(pageRadius)
     }
     const visualViewDrawn =
       shell.visualView !== null && !pageHidden && !shell.showcase && !ourPageOpen
@@ -1006,7 +1031,11 @@ async function applyContentCss(shell: Shell, fullWidth: boolean, theme: string):
         reserve,
         nativeControlsReserve: process.platform === 'darwin' ? Math.ceil(80 / zoom) : 0,
         palette: mode ? soundCloudPaletteCss(mode) : '',
-        theme: selected ? shell.capsule + contentCssOf(selected.sections) : '',
+        theme: selected
+          ? shell.capsule +
+            contentCssOf(selected.sections) +
+            (shell.look ? `\n${shell.look}` : '')
+          : '',
         minimalNavigation: shell.minimalNavigation ? minimalNavigationCss() : '',
         background: shell.background ? backgroundCss(shell.background) : '',
         autoHideHeader: shell.autoHideHeader,
@@ -1116,6 +1145,10 @@ export function setContentAppearance(
     theme: string
     /** The Re:Zero themes' `--rz-*` tuning (capsuleCss), or empty. Goes in front of the theme. */
     capsule?: string
+    /** Settings → Customize for SoundCloud's page (lookPageCss), or empty. Goes after the theme. */
+    look?: string
+    /** Settings → Customize for the window: frame width, page corners, sidebar side, frame sheet. */
+    frame?: { gap: number; radius: number; sidebarRight: boolean; css: string }
     minimalNavigation: boolean
     background: BackgroundOptions | null
     playerButtons: boolean
@@ -1132,6 +1165,13 @@ export function setContentAppearance(
   shell.fullWidthLayout = options.fullWidth
   shell.theme = options.theme
   shell.capsule = options.capsule ?? ''
+  shell.look = options.look ?? ''
+  if (options.frame) {
+    frameGap = options.frame.gap
+    pageRadius = options.frame.radius
+    sidebarOnRight = options.frame.sidebarRight
+    setFrameCss(shell, options.frame.css)
+  }
   shell.minimalNavigation = options.minimalNavigation
   shell.background = options.background
   shell.hideMenuBar = options.hideMenuBar
@@ -1195,7 +1235,7 @@ function seeThrough(shell: Shell): boolean {
  * page that is dark whatever SoundCloud's setting (`pageMode`). Otherwise, as the app's scheme is.
  */
 function setSeeThroughColours(shell: Shell): void {
-  // The window is the black frame round the page panel and the sidebar (FRAME_GAP).
+  // The window is the black frame round the page panel and the sidebar (frameGap).
   const solid = nativeTheme.shouldUseDarkColors ? '#121212' : '#f2f2f2'
   const clear = '#00000000'
   shell.window.setBackgroundColor(shell.glass ? clear : FRAME_COLOUR)
@@ -1403,15 +1443,29 @@ const PAGE_FIT_CSS_WIDTH = 1000
 
 /** ReSound's black: the frame, and the capsule theme's page. */
 const FRAME_COLOUR = '#050507'
-/** The black frame round the page, in window pixels; the sidebar's rail keeps the same margin. */
-const FRAME_GAP = 10
-/** The page panel's corners: the window's own rounding less the frame, so the two curves nest. */
-const PAGE_RADIUS = 22
+/**
+ * The black frame round the page, in window pixels; the sidebar's rail keeps the same margin.
+ * Settings → Customize → Frame width (`setWindowLook`).
+ */
+let frameGap = 10
+/** The page panel's corners (Customize → Page corners). */
+let pageRadius = 22
+/** Which side of the page the sidebar stands on (Customize → Sidebar side). */
+let sidebarOnRight = false
+
+/**
+ * The sidebar view's width: the rail's own, plus the frame gap on both its sides. The widths in
+ * shared/sidebar.ts were drawn for the 10px gap, so a wider gap widens the view, never the rail.
+ */
+function railWidth(style: string): number {
+  const base = sidebarWidth(style)
+  return base > 0 ? base + 2 * (frameGap - 10) : 0
+}
 
 /** How wide SoundCloud's page panel is in a window this wide (layout()'s `page.width`). */
 function pagePixelWidth(shell: Shell, width: number): number {
-  const sidebar = shell.sidebar ? sidebarWidth(sidebarStyleAt(shell, width)) : 0
-  return width - (sidebar > 0 ? sidebar : FRAME_GAP) - FRAME_GAP
+  const sidebar = shell.sidebar ? railWidth(sidebarStyleAt(shell, width)) : 0
+  return width - (sidebar > 0 ? sidebar : frameGap) - frameGap
 }
 
 /** Set the Zoom setting's factor; the page then shows at it, or smaller where it would not fit. */
@@ -1497,7 +1551,9 @@ export function playCurtain(shell: Shell, mode: 'open' | 'close'): Promise<void>
       if (mode === 'open' && !view.webContents.isDestroyed()) view.setVisible(false)
       resolve()
     }
-    const backstop = setTimeout(finish, 1200)
+    // Long enough for the slowest Customize allows (50% speed: 1.6s), short enough that a view
+    // that never answers cannot hold the window up for long.
+    const backstop = setTimeout(finish, 2600)
     shell.curtainDone = finish
     view.webContents.send(CH.curtainPlay, mode)
   })
@@ -2161,18 +2217,38 @@ function sendOverlayTheme(shell: Shell, before: PageTheme): void {
 }
 
 /**
+ * The frame's own sheet (Customize → Window frame): inserted before the old one is removed, so
+ * the frame never flashes, and again whenever the frame's blank page loads.
+ */
+function setFrameCss(shell: Shell, css: string): void {
+  if (css === shell.frameCss && shell.frameKey) return
+  shell.frameCss = css
+  void insertFrameCss(shell)
+}
+
+async function insertFrameCss(shell: Shell): Promise<void> {
+  const contents = shell.frame.webContents
+  if (contents.isDestroyed()) return
+  const old = shell.frameKey
+  shell.frameKey = shell.frameCss
+    ? await contents.insertCSS(shell.frameCss).catch(() => null)
+    : null
+  if (old) await contents.removeInsertedCSS(old).catch(() => undefined)
+}
+
+/**
  * Settings and the welcome: a rounded panel under our bar, in the window's frame like the page,
  * across the whole window (the sidebar included: they stand in for everything below the bar).
  */
 export function fitBelowHeader(window: BaseWindow, view: WebContentsView, top: number): void {
   const { width, height } = window.getContentBounds()
   view.setBounds({
-    x: FRAME_GAP,
+    x: frameGap,
     y: top,
-    width: Math.max(0, width - 2 * FRAME_GAP),
-    height: Math.max(0, height - top - FRAME_GAP)
+    width: Math.max(0, width - 2 * frameGap),
+    height: Math.max(0, height - top - frameGap)
   })
-  view.setBorderRadius(PAGE_RADIUS)
+  view.setBorderRadius(pageRadius)
 }
 
 function wireStateEvents(shell: Shell): void {

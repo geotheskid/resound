@@ -2,6 +2,191 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.10.0
+
+The customization and animation update: a new **Customize** section in Settings, with 43 new
+settings, 8 one-click looks, 11 new colours, 7 ways to open and close the window, and a reworked
+pill player. Every item below is new in this version.
+
+### One-click looks (Settings → Customize)
+
+- A gallery of looks at the top of Customize, each card a little picture of the window in that look.
+- Choosing a look sets everything at once, and the page restyles once.
+- Look cards lift when you point at them and squeeze when pressed.
+- The chosen look is outlined, and stays outlined until you change one of its settings.
+- **Moonlit**: ReSound as it comes.
+- **Green room**: emerald, the cover's colours washing down the page, flat play bar.
+- **Match the music**: every colour follows the playing cover.
+- **Neon Rem**: sky blue, a glowing frame and a slow aurora.
+- **Return by Death**: crimson curtains, a serif and a red-tinted page.
+- **Candlelight**: gold, rounded type, roomy spacing and very soft corners.
+- **Minimal**: snow white on black, no shadows, gentle motion.
+- **Witch's shadow**: deep violet, a glowing frame, monospace and quick motion.
+- The pill's right-click menu has **Customize…**, which opens the window right on this section.
+
+### Colours
+
+- Accent: **Subaru**, orange.
+- Accent: **Roswaal**, violet and gold.
+- Accent: **Crusch**, emerald.
+- Accent: **Felt**, red and peach.
+- Accent: **Priscilla**, flame.
+- Accent: **Puck**, ember and ice.
+- Accent: **Garfiel**, amber.
+- Accent: **Otto**, teal.
+- Accent: **Wilhelm**, steel.
+- Accent: **Anastasia**, mint.
+- Accent: **Match the artwork**: the playing cover's colour becomes your colour, track by track.
+- "Match the artwork" brightens dark covers until they're readable on black.
+- Page background: **Pure black**.
+- Page background: **Tinted with your colour**.
+- Page background: **The artwork's colours, fading down**, like Spotify's.
+- Page background: **Slow-moving aurora**.
+- Window frame: **Black**.
+- Window frame: **Tinted**.
+- Window frame: **Glow**, your colour lit in two corners.
+- Text selection on SoundCloud's page in your colour.
+- **Links in your colour**: artist and track links light up in your colour.
+
+### Text
+
+- Font: **System**.
+- Font: **Rounded**.
+- Font: **Geometric**.
+- Font: **Serif**.
+- Font: **Monospace**.
+- The font applies to ReSound's own screens and to SoundCloud's page, using fonts already installed.
+- **Bold titles**: heavier headings and track names, or lighter ones with it off.
+
+### Layout
+
+- Density: **Compact** sidebar.
+- Density: **Comfortable** sidebar.
+- Density: **Spacious** sidebar.
+- **Frame width**: 0 to 24px of frame around the page.
+- **Page corners**: 0 to 36px.
+- **Sidebar side**: left or right of the page.
+- The sidebar gets wider with a wider frame, so its buttons never shrink.
+- The sidebar shows the window frame's colour around it.
+- **Sidebar headings** can be hidden.
+- **Name at the top of the sidebar** can be hidden.
+- **Now playing in the sidebar** shows the cover, round, with the playing indicator over it.
+- The sidebar's cover fades in on each new track.
+
+### SoundCloud's page
+
+- **Artwork corners**: 0 to 28px on every cover; artists' pictures stay round.
+- Pointing at a cover: **Lift**.
+- Pointing at a cover: **Zoom in**.
+- Pointing at a cover: **Glow**.
+- Pointing at a cover: **Nothing**.
+- **Shadows under covers**.
+- Play bar: **Floating capsule**.
+- Play bar: **Flat**.
+- Play bar: **Minimal**.
+- Progress line: **Thin**.
+- Progress line: **Regular**.
+- Progress line: **Thick**.
+- Scrollbars: **Thin, in your colour**.
+- Scrollbars: **Hidden** (the page still scrolls).
+- Scrollbars: **Standard**.
+- **Hide suggestions**: "Who to follow" and the other side panels.
+- **Smooth scrolling**.
+
+### Motion
+
+- Animations: **Full**.
+- Animations: **Gentle**, fades without movement.
+- Animations: **Off**, nothing moves anywhere.
+- **Animation speed**: 50% to 200%, for every animation in the app.
+- With Full motion, lists on SoundCloud's page rise into place as they load.
+- With Gentle motion, they fade in.
+- The system's reduced-motion switch still turns everything off.
+- Opening and closing: **Stage curtains**.
+- Opening and closing: **Fade to black**.
+- Opening and closing: **Iris**.
+- Opening and closing: **Slide down**.
+- Opening and closing: **Zoom**.
+- Opening and closing: **Blinds**, slats closing one after another.
+- Opening and closing: **None**.
+- Curtain colour: **Your colour**.
+- Curtain colour: **Black**.
+- Curtain colour: **The artwork's colour**.
+- **Moon in the middle**: ReSound's moon shows for a moment while the window is covered.
+- Stage curtains have tie-backs.
+- **Sliding page marker**: the sidebar's highlight slides to the page you open.
+- Sidebar icons grow a little when you point at them.
+- **Buttons bounce when pressed**: a small squeeze on sidebar and pill buttons.
+- A ripple spreads from where you press a pill button.
+- **Glow while playing**: the play buttons breathe a soft glow while music plays.
+- Playing indicator: **Bouncing bars**.
+- Playing indicator: **Wave**.
+- Playing indicator: **Dots**.
+- Playing indicator: **Off**.
+
+### The pill player
+
+- Size: **Compact**, just the cover and controls.
+- Size: **Regular**.
+- Size: **Large**, with volume buttons.
+- Changing size keeps the pill's bottom centre where it was.
+- Colour: **Your colour**.
+- Colour: **The artwork's colour**.
+- Colour: **Dark glass**.
+- Colour: **Black**.
+- **Opacity**: 40% to 100%.
+- Cover shape: **Circle**.
+- Cover shape: **Rounded**.
+- Cover shape: **Square**.
+- **Spin the record**: the round cover turns slowly while music plays, and stops when paused.
+- Progress: **A line along the bottom**.
+- Progress: **The capsule fills up**.
+- Progress: **None**.
+- **Show the time**: time played and the track's length.
+- **Scroll long titles**: a title too long to fit slides along so all of it can be read.
+- Appears with: **Curtains**.
+- Appears with: **Pop**.
+- Appears with: **Slide up**.
+- Appears with: **Fade**.
+- **Glow around the pill**, in its colour.
+- The glow breathes while music plays.
+- **Scroll to change the volume** over the pill.
+- The volume shows across the pill for a moment as it changes, with a meter and a percentage.
+- **Hide when nothing is playing**: the pill goes 4 seconds after the music stops and comes back when it plays.
+- Space or K plays and pauses when the pill has the keyboard.
+- ← and → skip back and forward.
+- ↑ and ↓ change the volume.
+- M mutes.
+- Enter opens the full window.
+- Escape hides the pill.
+- The middle mouse button plays and pauses.
+- Double-click the cover to open the full window.
+- The cover crossfades into the next track's.
+- The title and artist slide in for each new track.
+- The play button's icon springs between play and pause.
+- The ≡ button's bars draw together when you point at it.
+- The pill's buttons name their keys when you point at them.
+- The pill's curtains take the artwork's colour when the pill does.
+- Right-click menu: **Open the showcase**, while a track is loaded.
+- Right-click menu: **Size**.
+- Right-click menu: **Colour**.
+- Right-click menu: **Progress**.
+- Right-click menu: **Spin the record**.
+- A shortcut to fold into the pill and back: **Ctrl+Shift+P** (Settings → Shortcuts).
+
+### Elsewhere
+
+- **Notify me when the track changes** (Settings → General): the new track's name, artist and cover, only while ReSound isn't the window in front.
+- Settings has a **Customize** section with its own icon.
+- Every new setting can be found with Settings search.
+- Every new setting has a Reset beside it once changed.
+
+### Fixed
+
+- Launched as the pill, the full window no longer opens beside it when it was last closed maximized.
+- The curtains now draw shut before the window appears, so you see them part.
+- The curtains wait for slower animation speeds instead of being cut off.
+
 ## 0.9.2
 
 - **ReSound updates itself.** The AppImage checks this repository's releases, downloads a new

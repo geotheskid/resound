@@ -9,10 +9,31 @@
  */
 
 export type CapsuleAccent =
-  'emilia' | 'rem' | 'ram' | 'beatrice' | 'satella' | 'return' | 'echidna' | 'custom'
+  | 'emilia'
+  | 'rem'
+  | 'ram'
+  | 'beatrice'
+  | 'satella'
+  | 'return'
+  | 'echidna'
+  | 'subaru'
+  | 'roswaal'
+  | 'crusch'
+  | 'felt'
+  | 'priscilla'
+  | 'puck'
+  | 'garfiel'
+  | 'otto'
+  | 'wilhelm'
+  | 'anastasia'
+  | 'artwork'
+  | 'custom'
+
+/** The accents drawn from a fixed pair of colours (not the artwork's, nor the listener's own). */
+export type PresetAccent = Exclude<CapsuleAccent, 'custom' | 'artwork'>
 
 /** Each accent is two colours: the main one, and the one gradients and the night glow fade to. */
-export const CAPSULE_ACCENTS: Record<Exclude<CapsuleAccent, 'custom'>, [string, string]> = {
+export const CAPSULE_ACCENTS: Record<PresetAccent, [string, string]> = {
   // Silver-violet half-elf moonlight.
   emilia: ['#b48cff', '#d9ccff'],
   // Clear sky blue.
@@ -26,8 +47,39 @@ export const CAPSULE_ACCENTS: Record<Exclude<CapsuleAccent, 'custom'>, [string, 
   // Return by Death: crimson.
   return: ['#ff3b5c', '#9b1030'],
   // The Witch of Greed: snow white with a cold blue edge.
-  echidna: ['#e8e8f6', '#8fa3c8']
+  echidna: ['#e8e8f6', '#8fa3c8'],
+  // The tracksuit: convenience-store orange.
+  subaru: ['#ff9a3c', '#ffd08a'],
+  // The clown's mismatched eyes: indigo into gold.
+  roswaal: ['#8d8bff', '#ffd36e'],
+  // The Duke's emerald.
+  crusch: ['#3ddc97', '#a6f5cf'],
+  // The slums' red.
+  felt: ['#ff6464', '#ffb38a'],
+  // The Sun Princess: burning orange-crimson.
+  priscilla: ['#ff6b3d', '#ffcf5c'],
+  // The great spirit's fire.
+  puck: ['#ff8a5c', '#9fd0ff'],
+  // The Shield of Sanctuary: gold.
+  garfiel: ['#ffc23d', '#fff0a8'],
+  // The merchant's teal.
+  otto: ['#3cd6d0', '#b5fff6'],
+  // The Sword Devil's steel.
+  wilhelm: ['#a9bcd4', '#e3ecf7'],
+  // The Hoshin merchant's mint.
+  anastasia: ['#7ff0c2', '#c9fff0']
 }
+
+/** The seven asked about in the setup screens: more would not fit on one screen there. */
+export const SETUP_ACCENTS: PresetAccent[] = [
+  'emilia',
+  'rem',
+  'ram',
+  'beatrice',
+  'satella',
+  'return',
+  'echidna'
+]
 
 export const CAPSULE_ACCENT_OPTIONS = [
   'emilia',
@@ -37,6 +89,17 @@ export const CAPSULE_ACCENT_OPTIONS = [
   'satella',
   'return',
   'echidna',
+  'subaru',
+  'roswaal',
+  'crusch',
+  'felt',
+  'priscilla',
+  'puck',
+  'garfiel',
+  'otto',
+  'wilhelm',
+  'anastasia',
+  'artwork',
   'custom'
 ] as const
 
@@ -48,6 +111,17 @@ export const CAPSULE_ACCENT_LABELS: Record<CapsuleAccent, string> = {
   satella: 'Satella — shadow violet',
   return: 'Return by Death — crimson',
   echidna: 'Echidna — snow white',
+  subaru: 'Subaru — tracksuit orange',
+  roswaal: 'Roswaal — indigo and gold',
+  crusch: 'Crusch — emerald',
+  felt: 'Felt — slum red',
+  priscilla: 'Priscilla — sun orange',
+  puck: 'Puck — spirit fire',
+  garfiel: 'Garfiel — shield gold',
+  otto: 'Otto — merchant teal',
+  wilhelm: 'Wilhelm — sword steel',
+  anastasia: 'Anastasia — mint',
+  artwork: 'Match the artwork',
   custom: 'Your own colour'
 }
 
@@ -65,6 +139,8 @@ export type CapsuleOptions = {
   glow: number
   /** The two moons of accent light behind the page. */
   ambient: boolean
+  /** The playing artwork's colour (`#rrggbb`), used when `accent` is `artwork`. */
+  artworkColour?: string
 }
 
 /** Whether a theme id is one of ours, so the tuning is only sent where something reads it. */
@@ -96,7 +172,9 @@ function shade(hex: string, amount: number): string {
 }
 
 /** The two accent colours the options ask for. */
-export function capsuleColours(options: Pick<CapsuleOptions, 'accent' | 'customAccent'>): {
+export function capsuleColours(
+  options: Pick<CapsuleOptions, 'accent' | 'customAccent' | 'artworkColour'>
+): {
   accent: string
   accent2: string
 } {
@@ -104,9 +182,16 @@ export function capsuleColours(options: Pick<CapsuleOptions, 'accent' | 'customA
     const hex = readHex(options.customAccent)
     if (hex) return { accent: hex, accent2: shade(hex, 0.4) }
   }
-  const pair =
-    CAPSULE_ACCENTS[options.accent as Exclude<CapsuleAccent, 'custom'>] ??
-    CAPSULE_ACCENTS.emilia
+  if (options.accent === 'artwork') {
+    // Lifted until it reads on the near-black, as a dark sleeve's colour would vanish there.
+    const hex = readHex(options.artworkColour)
+    if (hex) {
+      let lifted = hex
+      for (let i = 0; i < 10 && contrastOnVoid(lifted) < 4.5; i++) lifted = shade(lifted, 0.2)
+      return { accent: lifted, accent2: shade(lifted, 0.45) }
+    }
+  }
+  const pair = CAPSULE_ACCENTS[options.accent as PresetAccent] ?? CAPSULE_ACCENTS.emilia
   return { accent: pair[0], accent2: pair[1] }
 }
 

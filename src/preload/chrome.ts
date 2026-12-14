@@ -65,6 +65,7 @@ const api: ChromeApi = {
   getSettings: () => ipcRenderer.invoke(CH.settingsGetAll) as Promise<Settings>,
   setSetting: (key: SettingKey, value: unknown) =>
     ipcRenderer.invoke(CH.settingsSet, key, value) as Promise<Settings>,
+  setSettings: (values) => ipcRenderer.invoke(CH.settingsSetMany, values) as Promise<Settings>,
 
   /** Themes available on disk right now, for the theme picker. Read-only. */
   listThemes: () => ipcRenderer.invoke(CH.themesList) as Promise<ThemeSummary[]>,
@@ -147,6 +148,13 @@ const api: ChromeApi = {
   onPillShown: (cb: () => void) => subscribe(CH.pillShown, cb),
   onCurtain: (cb: (mode: 'open' | 'close' | 'cover') => void) => subscribe(CH.curtainPlay, cb),
   curtainDone: () => ipcRenderer.send(CH.curtainDone),
+  pillVolume: (action) => ipcRenderer.invoke(CH.pillVolume, action),
+  pillCustomize: () => ipcRenderer.send(CH.pillCustomize),
+  getArtworkColour: () => ipcRenderer.invoke(CH.artworkColourGet),
+  onArtworkColour: (cb: (colour: string | null) => void) =>
+    subscribe(CH.artworkColourChanged, cb),
+  onSettingsOpenSection: (cb: (section: string) => void) =>
+    subscribe(CH.settingsOpenSection, cb),
   toggleLyrics: () => ipcRenderer.send(CH.lyricsToggle),
   closeLyrics: () => ipcRenderer.send(CH.lyricsClose),
   getLyrics: () => ipcRenderer.invoke(CH.lyricsGet) as Promise<LyricsState>,

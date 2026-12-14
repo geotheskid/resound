@@ -9,6 +9,13 @@ tray and themes and plugins of your own.
 
 ## What ReSound adds
 
+- **Customize** (Settings → Customize, 0.10.0): eight one-click looks, then every part of the
+  look on its own. Page background (black, tinted, the cover's colours or an aurora), the window
+  frame, the font, density, frame width, corners, the sidebar's side, cover corners and hover,
+  the play bar, scrollbars, and motion: full, gentle or off, at 50 to 200% speed, with seven ways
+  to open and close the window. The pill player has its own: size, colour, opacity, cover shape,
+  a spinning record, progress, time, scrolling titles, its entrance, glow, scroll-wheel volume and
+  hiding while paused. "Match the artwork" makes the playing cover's colour your colour.
 - **A sidebar of its own**: a pill of dark glass at the left with Home, Feed, Search, Charts,
   Library, Likes, Playlists, Albums, Following and History. The page you are on glows in your
   accent. Lyrics, Showcase and Settings sit at the bottom, with a now-playing capsule. Settings →

@@ -139,7 +139,7 @@ describe('layout() owns every view position', () => {
     expect(body).toContain('fitBelowHeader(window, shell.onboarding, HEADER_HEIGHT)')
     expect(body).toContain('header.setVisible(barShows)')
     // The page is a panel in the frame, below the bar's strip, and keeps its place under Settings.
-    expect(body).toContain('y: strip + FRAME_GAP,')
+    expect(body).toContain('y: strip + frameGap,')
     expect(body).toContain('content.setBounds(page)')
     expect(body).toContain('fitBelowHeader(window, shell.settings, HEADER_HEIGHT)')
     expect(body).toMatch(/shell\.embedded\.setVisible\(\s+embeddedShows && !ourPageOpen/)

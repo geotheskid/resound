@@ -249,14 +249,22 @@ views composited above it. Everything is held on the `Shell` object (`src/main/w
 
 ReSound's own views (2026-12-14), all placed by `layout()`:
 
-| `Shell` field | Renderer entry     | Lifetime                                                                                                                                       |
-| ------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `frame`       | none (about:blank) | Always; the bottom of the stack, the black frame (`FRAME_COLOUR`): on Wayland the window's own background is not painted                       |
-| `sidebar`     | `renderer/sidebar` | While `appearance.sidebar` is not `off`; the page is moved beside it (`pageX`), never padded                                                   |
-| `curtain`     | `renderer/curtain` | Always, hidden; shown on top for the curtains (`playCurtain`, `coverWithCurtain`)                                                              |
-| `page`        | (a rectangle)      | Where SoundCloud's page panel sits (`FRAME_GAP` frame, `PAGE_RADIUS` corners); every view over the page is placed against it, never the window |
+| `Shell` field | Renderer entry     | Lifetime                                                                                                                                                     |
+| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frame`       | none (about:blank) | Always; the bottom of the stack, the black frame (`FRAME_COLOUR`): on Wayland the window's own background is not painted                                     |
+| `sidebar`     | `renderer/sidebar` | While `appearance.sidebar` is not `off`; the page is moved beside it (`pageX`), never padded                                                                 |
+| `curtain`     | `renderer/curtain` | Always, hidden; shown on top for the curtains (`playCurtain`, `coverWithCurtain`)                                                                            |
+| `page`        | (a rectangle)      | Where SoundCloud's page panel sits (`frameGap` frame, `pageRadius` corners, from Customize); every view over the page is placed against it, never the window |
 
-The pill player is a window of its own (`main/pill.ts`, `renderer/pill`), not on the `Shell`. The
+The pill player is a window of its own (`main/pill.ts`, `renderer/pill`), not on the `Shell`.
+**Settings → Customize** (0.10.0) is `look.*` and `pill.*` in the schema: `shared/look.ts` turns
+them into SoundCloud's page sheet (`lookPageCss`, after the capsule sheet), our views' tokens
+(`lookChromeCss`) and the frame view's colour (`frameCss`); `setContentAppearance`'s `frame`
+moves the gap, corners and sidebar side into `layout()`. Our views read the rest themselves
+(`getSettings`/`onSettingsChanged`, the pill and curtain included) and time every animation with
+`motionMs`. The one-click looks are data in `shared/look-presets.ts`, written by `setSettings`.
+"Match the artwork" is `main/artwork-accent.ts`: the cover fetched through the page's session,
+its colour from `artworkColour`, pushed to the pill, curtains and sidebar. The
 page's zoom is the Zoom setting or less, so the page always fits (`setPageZoom`, `fitPageZoom`).
 
 One view of ours is not on the `Shell`: the audio engine's (`renderer/audio`), which is never
@@ -357,7 +365,11 @@ views:
 | `getNowPlaying`                                             | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                        |
 | `onNavState`                                                | subscribe      | pushed to header                                                                                                              |
 | `onWindowState`                                             | subscribe      | pushed to header, embedded                                                                                                    |
-| `onSettingsChanged`                                         | subscribe      | pushed to header, settings, onboarding (`broadcastSettings`)                                                                  |
+| `onSettingsChanged`                                         | subscribe      | pushed to header, settings, onboarding, sidebar, curtain, pill (`broadcastSettings`)                                          |
+| `setSettings`                                               | invoke         | `fromSettingsUi`; several settings at once (a Customize look), unknown keys dropped                                           |
+| `pillVolume`, `pillCustomize`                               | invoke/send    | the pill only; volume through `changeVolume` (§23)                                                                            |
+| `getArtworkColour`, `onArtworkColour`                       | invoke/sub     | `fromOurViews`; pushed to the pill, curtain and sidebar when the cover's colour changes                                       |
+| `onSettingsOpenSection`                                     | subscribe      | pushed to the settings view: open on a section (the pill's "Customize…")                                                      |
 | `onPageTheme`                                               | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                                          |
 | `onContextMenu`                                             | subscribe      | pushed to the context-menu view                                                                                               |
 | `onNowPlaying`                                              | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                                       |

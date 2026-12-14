@@ -1,5 +1,5 @@
 import type { Settings } from '@shared/settings-schema'
-import { CAPSULE_ACCENTS, CAPSULE_ACCENT_LABELS } from '@shared/capsule'
+import { CAPSULE_ACCENTS, CAPSULE_ACCENT_LABELS, SETUP_ACCENTS } from '@shared/capsule'
 import type { UpdateReach } from '@shared/updates'
 import type { OnboardingFigureName } from './onboarding-figure'
 
@@ -66,9 +66,7 @@ export type Step =
   | { kind: 'sign-in'; id: string; title: string; lead: string; choices: SignInChoice[] }
 
 /** One tile per built-in accent, each choosing the capsule look in that colour. */
-const ACCENT_CHOICES: Choice[] = (
-  Object.keys(CAPSULE_ACCENTS) as (keyof typeof CAPSULE_ACCENTS)[]
-).map((id): Choice => {
+const ACCENT_CHOICES: Choice[] = SETUP_ACCENTS.map((id): Choice => {
   const [accent, glow] = CAPSULE_ACCENTS[id]
   return {
     id,

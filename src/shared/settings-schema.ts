@@ -17,6 +17,7 @@ export const SECTIONS = [
   'general',
   'appearance',
   'themes',
+  'customize',
   'discord',
   'plugins',
   'shortcuts',
@@ -35,6 +36,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   general: 'General',
   appearance: 'Appearance',
   themes: 'Themes',
+  customize: 'Customize',
   discord: 'Discord',
   plugins: 'Plugins',
   shortcuts: 'Shortcuts',
@@ -187,6 +189,13 @@ export const SETTINGS = {
     label: 'Sleep timer',
     section: 'general',
     help: 'Pauses SoundCloud when the time is up. Also in the tray menu.'
+  },
+  'general.trackNotifications': {
+    kind: 'boolean',
+    default: false,
+    label: 'Notify me when the track changes',
+    section: 'general',
+    help: 'A notification with the cover, title and artist, only while ReSound isn’t in front.'
   },
   // Read when the window closes (`keepsRunningWhenClosed` in index.ts), so it applies at once.
   'general.minimizeToTray': {
@@ -488,6 +497,434 @@ export const SETTINGS = {
     help: 'Two faint pools of accent light in the corners of the black page.'
   },
 
+  // Settings → Customize (src/shared/look.ts turns these into CSS and the views read the rest).
+  // Groups must stay together: Colour, Text, Layout, SoundCloud's page, Motion, Pill player.
+  'look.pageBackground': {
+    kind: 'enum',
+    default: 'black',
+    options: ['black', 'tint', 'artwork', 'aurora'],
+    labels: {
+      black: 'Pure black',
+      tint: 'Tinted with your colour',
+      artwork: 'The artwork’s colours, fading down',
+      aurora: 'Slow-moving aurora'
+    },
+    label: 'Page background',
+    section: 'customize',
+    group: 'Colour',
+    help: 'What sits behind SoundCloud’s page. The artwork option follows each track, like Spotify.'
+  },
+  'look.frameColour': {
+    kind: 'enum',
+    default: 'black',
+    options: ['black', 'tint', 'glow'],
+    labels: {
+      black: 'Black',
+      tint: 'Tinted with your colour',
+      glow: 'Black with a coloured glow'
+    },
+    label: 'Window frame',
+    section: 'customize',
+    group: 'Colour',
+    help: 'The band around the page and the sidebar.'
+  },
+  'look.font': {
+    kind: 'enum',
+    default: 'system',
+    options: ['system', 'rounded', 'geometric', 'serif', 'mono'],
+    labels: {
+      system: 'System',
+      rounded: 'Rounded',
+      geometric: 'Geometric',
+      serif: 'Serif',
+      mono: 'Monospace'
+    },
+    label: 'Font',
+    section: 'customize',
+    group: 'Text',
+    help: 'For ReSound and SoundCloud’s page. Uses fonts already on your computer.'
+  },
+  'look.boldTitles': {
+    kind: 'boolean',
+    default: true,
+    label: 'Bold titles',
+    section: 'customize',
+    group: 'Text',
+    help: 'Heavier headings and track names, as in Spotify.'
+  },
+  'look.density': {
+    kind: 'enum',
+    default: 'comfortable',
+    options: ['compact', 'comfortable', 'spacious'],
+    labels: { compact: 'Compact', comfortable: 'Comfortable', spacious: 'Spacious' },
+    label: 'Density',
+    section: 'customize',
+    group: 'Layout',
+    help: 'How much room the sidebar’s entries take.'
+  },
+  'look.frameGap': {
+    kind: 'number',
+    default: 10,
+    min: 0,
+    max: 24,
+    step: 2,
+    unit: 'px',
+    slider: true,
+    label: 'Frame width',
+    section: 'customize',
+    group: 'Layout',
+    help: 'The black band between the window’s edge and the page.'
+  },
+  'look.pageRadius': {
+    kind: 'number',
+    default: 22,
+    min: 0,
+    max: 36,
+    step: 2,
+    unit: 'px',
+    slider: true,
+    label: 'Page corners',
+    section: 'customize',
+    group: 'Layout',
+    help: 'How round the corners of the page panel are.'
+  },
+  'look.sidebarSide': {
+    kind: 'enum',
+    default: 'left',
+    options: ['left', 'right'],
+    labels: { left: 'Left', right: 'Right' },
+    label: 'Sidebar side',
+    section: 'customize',
+    group: 'Layout',
+    help: 'Which side of the page the sidebar sits on.'
+  },
+  'look.sidebarHeadings': {
+    kind: 'boolean',
+    default: true,
+    label: 'Sidebar headings',
+    section: 'customize',
+    group: 'Layout',
+    help: '“Discover” and “Your library” above their pages.'
+  },
+  'look.sidebarBrand': {
+    kind: 'boolean',
+    default: true,
+    label: 'Name at the top of the sidebar',
+    section: 'customize',
+    group: 'Layout',
+    help: 'The moon and “#1 Skids ReSound”.'
+  },
+  'look.sidebarNowPlaying': {
+    kind: 'boolean',
+    default: true,
+    label: 'Now playing in the sidebar',
+    section: 'customize',
+    group: 'Layout',
+    help: 'The playing track at the foot of the sidebar, with its artwork.'
+  },
+  'look.tileRadius': {
+    kind: 'number',
+    default: 14,
+    min: 0,
+    max: 28,
+    step: 2,
+    unit: 'px',
+    slider: true,
+    label: 'Artwork corners',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'How round the corners of every cover on the page are.'
+  },
+  'look.tileHover': {
+    kind: 'enum',
+    default: 'lift',
+    options: ['lift', 'zoom', 'glow', 'none'],
+    labels: { lift: 'Lift', zoom: 'Zoom in', glow: 'Glow', none: 'Nothing' },
+    label: 'Pointing at a cover',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'What a cover does when the pointer is over it.'
+  },
+  'look.artworkShadows': {
+    kind: 'boolean',
+    default: true,
+    label: 'Shadows under covers',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'A soft shadow that lifts each cover off the page.'
+  },
+  'look.playBar': {
+    kind: 'enum',
+    default: 'capsule',
+    options: ['capsule', 'flat', 'minimal'],
+    labels: {
+      capsule: 'Floating capsule',
+      flat: 'Flat bar',
+      minimal: 'Minimal, no background'
+    },
+    label: 'Play bar',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'How the bar at the bottom of the page is drawn.'
+  },
+  'look.progress': {
+    kind: 'enum',
+    default: 'regular',
+    options: ['thin', 'regular', 'thick'],
+    labels: { thin: 'Thin', regular: 'Regular', thick: 'Thick' },
+    label: 'Progress line',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'How thick the play bar’s progress line is.'
+  },
+  'look.scrollbar': {
+    kind: 'enum',
+    default: 'thin',
+    options: ['thin', 'hidden', 'standard'],
+    labels: {
+      thin: 'Thin, in your colour',
+      hidden: 'Hidden',
+      standard: 'Standard'
+    },
+    label: 'Scrollbars',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'Hidden scrollbars still scroll with the wheel and the keys.'
+  },
+  'look.hideSuggestions': {
+    kind: 'boolean',
+    default: false,
+    label: 'Hide suggestions',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: '“Who to follow” and the other suggestion panels beside the page.'
+  },
+  'look.accentLinks': {
+    kind: 'boolean',
+    default: false,
+    label: 'Links in your colour',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'Artist and track links take your colour when pointed at.'
+  },
+  'look.smoothScroll': {
+    kind: 'boolean',
+    default: true,
+    label: 'Smooth scrolling',
+    section: 'customize',
+    group: 'SoundCloud’s page',
+    help: 'Glides to links within the page instead of jumping.'
+  },
+  'look.motion': {
+    kind: 'enum',
+    default: 'full',
+    options: ['full', 'gentle', 'off'],
+    labels: { full: 'Full', gentle: 'Gentle', off: 'Off' },
+    label: 'Animations',
+    section: 'customize',
+    group: 'Motion',
+    help: 'Gentle keeps fades and drops movement; Off stops every animation.'
+  },
+  'look.speed': {
+    kind: 'number',
+    default: 100,
+    min: 50,
+    max: 200,
+    step: 10,
+    unit: '%',
+    slider: true,
+    label: 'Animation speed',
+    section: 'customize',
+    group: 'Motion',
+    help: 'Above 100% is faster, below is slower.'
+  },
+  'look.curtain': {
+    kind: 'enum',
+    default: 'curtains',
+    options: ['curtains', 'fade', 'iris', 'slide', 'zoom', 'blinds', 'none'],
+    labels: {
+      curtains: 'Stage curtains',
+      fade: 'Fade to black',
+      iris: 'Iris',
+      slide: 'Slide down',
+      zoom: 'Zoom',
+      blinds: 'Blinds',
+      none: 'None'
+    },
+    label: 'Opening and closing',
+    section: 'customize',
+    group: 'Motion',
+    help: 'What plays over the window as it opens, folds into the pill or hides.'
+  },
+  'look.curtainColour': {
+    kind: 'enum',
+    default: 'accent',
+    options: ['accent', 'black', 'artwork'],
+    labels: { accent: 'Your colour', black: 'Black', artwork: 'The artwork' },
+    label: 'Its colour',
+    section: 'customize',
+    group: 'Motion',
+    help: 'The colour of the curtains, blinds or fade.'
+  },
+  'look.curtainMark': {
+    kind: 'boolean',
+    default: true,
+    label: 'Moon in the middle',
+    section: 'customize',
+    group: 'Motion',
+    help: 'ReSound’s moon, shown for a moment while the window is covered.'
+  },
+  'look.sidebarIndicator': {
+    kind: 'boolean',
+    default: true,
+    label: 'Sliding page marker',
+    section: 'customize',
+    group: 'Motion',
+    help: 'The sidebar’s highlight slides to the page you open.'
+  },
+  'look.pressFeedback': {
+    kind: 'boolean',
+    default: true,
+    label: 'Buttons bounce when pressed',
+    section: 'customize',
+    group: 'Motion',
+    help: 'A small squeeze and a ripple on ReSound’s own buttons.'
+  },
+  'look.playingPulse': {
+    kind: 'boolean',
+    default: true,
+    label: 'Glow while playing',
+    section: 'customize',
+    group: 'Motion',
+    help: 'The play buttons breathe a soft glow while music plays.'
+  },
+  'look.equaliser': {
+    kind: 'enum',
+    default: 'bars',
+    options: ['bars', 'wave', 'dots', 'off'],
+    labels: { bars: 'Bouncing bars', wave: 'Wave', dots: 'Dots', off: 'None' },
+    label: 'Playing indicator',
+    section: 'customize',
+    group: 'Motion',
+    help: 'The little animation beside the playing track in the sidebar and the pill.'
+  },
+  'pill.size': {
+    kind: 'enum',
+    default: 'regular',
+    options: ['compact', 'regular', 'large'],
+    labels: { compact: 'Compact', regular: 'Regular', large: 'Large' },
+    label: 'Size',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Compact drops the track name; Large adds a volume row.'
+  },
+  'pill.colour': {
+    kind: 'enum',
+    default: 'accent',
+    options: ['accent', 'artwork', 'glass', 'black'],
+    labels: {
+      accent: 'Your colour',
+      artwork: 'The artwork’s colour',
+      glass: 'Dark glass',
+      black: 'Black'
+    },
+    label: 'Colour',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The capsule’s own colour.'
+  },
+  'pill.opacity': {
+    kind: 'number',
+    default: 100,
+    min: 40,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Opacity',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Lower lets what is under the pill show through.'
+  },
+  'pill.artShape': {
+    kind: 'enum',
+    default: 'circle',
+    options: ['circle', 'rounded', 'square'],
+    labels: { circle: 'Round, like a record', rounded: 'Rounded square', square: 'Square' },
+    label: 'Artwork shape',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'How the cover is cut on the pill.'
+  },
+  'pill.artSpin': {
+    kind: 'boolean',
+    default: true,
+    label: 'Spin the record',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The round cover turns slowly while music plays.'
+  },
+  'pill.progress': {
+    kind: 'enum',
+    default: 'line',
+    options: ['line', 'fill', 'off'],
+    labels: { line: 'A line along the bottom', fill: 'The capsule fills up', off: 'None' },
+    label: 'Progress',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'How the pill shows how far into the track you are.'
+  },
+  'pill.time': {
+    kind: 'boolean',
+    default: true,
+    label: 'Show the time',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Time played and the track’s length, under the artist.'
+  },
+  'pill.marquee': {
+    kind: 'boolean',
+    default: true,
+    label: 'Scroll long titles',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'A title too long to fit slides along so all of it can be read.'
+  },
+  'pill.entrance': {
+    kind: 'enum',
+    default: 'curtains',
+    options: ['curtains', 'pop', 'slide', 'fade'],
+    labels: { curtains: 'Curtains', pop: 'Pop', slide: 'Slide up', fade: 'Fade' },
+    label: 'Appears with',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The animation as the pill shows and hides.'
+  },
+  'pill.glow': {
+    kind: 'boolean',
+    default: true,
+    label: 'Glow around the pill',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'A soft halo in its colour.'
+  },
+  'pill.volume': {
+    kind: 'boolean',
+    default: true,
+    label: 'Scroll to change the volume',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'Over the pill, the mouse wheel turns ReSound’s volume up and down.'
+  },
+  'pill.hideWhenIdle': {
+    kind: 'boolean',
+    default: false,
+    label: 'Hide when nothing is playing',
+    section: 'customize',
+    group: 'Pill player',
+    help: 'The pill fades away while paused and comes back when music plays.'
+  },
+
   'discord.enabled': {
     kind: 'boolean',
     default: true,
@@ -732,6 +1169,14 @@ export const SETTINGS = {
     section: 'shortcuts',
     group: 'Settings',
     help: 'Finds a setting by its name or what it does. Works while Settings is open.'
+  },
+  'shortcuts.togglePill': {
+    kind: 'keys',
+    default: 'CommandOrControl+Shift+P',
+    label: 'Fold into the pill, or open the window',
+    section: 'shortcuts',
+    group: 'Pill player',
+    help: 'Switches between the full window and the floating pill.'
   },
 
   // On by default, unlike the filter-list blocker below. This one is a single request to a

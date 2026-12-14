@@ -18,12 +18,54 @@ import type { Identity } from '@shared/identity'
 
 /** The window's title. Hyprland's window rules match it, so it must not change. */
 export const PILL_TITLE = 'ReSound Pill'
-/** The capsule plus a margin for its glow. */
-export const PILL_WIDTH = 472
-export const PILL_HEIGHT = 108
+/** The capsule plus a margin for its glow, for each of Customize → Pill player → Size. */
+export const PILL_SIZES = {
+  compact: { width: 332, height: 96 },
+  regular: { width: 472, height: 108 },
+  large: { width: 592, height: 128 }
+} as const
+export type PillSize = keyof typeof PILL_SIZES
+export const PILL_WIDTH = PILL_SIZES.regular.width
+export const PILL_HEIGHT = PILL_SIZES.regular.height
 
 let win: BaseWindow | null = null
 let view: WebContentsView | null = null
+let size: PillSize = 'regular'
+/** Whether the pill should be on screen: shown, and not hidden from its menu or the tray. */
+let wanted = false
+/** "Hide when nothing is playing" has it out of sight for now. */
+let idleHidden = false
+
+/** Resize the pill (Customize → Pill player → Size), keeping its bottom centre where it is. */
+export function setPillSize(next: PillSize): void {
+  if (next === size) return
+  size = next
+  if (!win || win.isDestroyed()) return
+  const { width, height } = PILL_SIZES[size]
+  const old = win.getBounds()
+  win.setBounds({
+    x: Math.round(old.x + (old.width - width) / 2),
+    y: old.y + old.height - height,
+    width,
+    height
+  })
+  view?.setBounds({ x: 0, y: 0, width, height })
+}
+
+/**
+ * Out of sight while nothing plays ("Hide when nothing is playing"), back when music plays.
+ * Never shows a pill that was not wanted on screen anyway.
+ */
+export function setPillIdleHidden(hidden: boolean): void {
+  if (hidden === idleHidden) return
+  idleHidden = hidden
+  if (!win || win.isDestroyed() || !wanted) return
+  if (hidden) win.hide()
+  else {
+    win.showInactive()
+    view?.webContents.send(CH.pillShown)
+  }
+}
 
 export function pillView(): WebContentsView | null {
   return view
@@ -40,16 +82,19 @@ export function pillVisible(): boolean {
 
 /** Show the pill, making it first if needed; it plays its curtains open each time. */
 export function showPill(identity: Identity, url: string): void {
+  wanted = true
   if (win && !win.isDestroyed()) {
+    if (idleHidden) return
     if (!win.isVisible()) win.showInactive()
     view?.webContents.send(CH.pillShown)
     return
   }
+  const { width, height } = PILL_SIZES[size]
 
   win = new BaseWindow({
     title: PILL_TITLE,
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
+    width,
+    height,
     frame: false,
     transparent: true,
     resizable: false,
@@ -78,13 +123,13 @@ export function showPill(identity: Identity, url: string): void {
   routeNewWindowsToBrowser(next.webContents)
   next.setBackgroundColor('#00000000')
   themeChromeView(next, 'header')
-  next.setBounds({ x: 0, y: 0, width: PILL_WIDTH, height: PILL_HEIGHT })
+  next.setBounds({ x: 0, y: 0, width, height })
   win.contentView.addChildView(next)
   view = next
 
   const shown = win
   next.webContents.once('did-finish-load', () => {
-    if (shown.isDestroyed()) return
+    if (shown.isDestroyed() || idleHidden) return
     shown.showInactive()
     next.webContents.send(CH.pillShown)
   })
@@ -100,10 +145,12 @@ export function showPill(identity: Identity, url: string): void {
 
 /** Hide the pill (its curtains have already closed). The tray, or a second launch, brings it back. */
 export function hidePill(): void {
+  wanted = false
   if (win && !win.isDestroyed()) win.hide()
 }
 
 export function destroyPill(): void {
+  wanted = false
   if (win && !win.isDestroyed()) win.destroy()
   win = null
   view = null

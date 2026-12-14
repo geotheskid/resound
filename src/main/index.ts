@@ -1,6 +1,15 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, components, dialog, ipcMain, Menu, nativeTheme } from 'electron'
+import {
+  app,
+  components,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  Notification
+} from 'electron'
 import type { WebContentsView } from 'electron'
 import {
   acceptLanguages,
@@ -43,7 +52,18 @@ import {
   clearCurtain,
   setPageZoom
 } from './window'
-import { showPill, hidePill, destroyPill, pillView, pillVisible, pillWindow } from './pill'
+import {
+  showPill,
+  hidePill,
+  destroyPill,
+  pillView,
+  pillVisible,
+  pillWindow,
+  setPillSize,
+  setPillIdleHidden
+} from './pill'
+import { artworkAccent, noteArtwork } from './artwork-accent'
+import { frameCss, lookChromeCss, lookPageCss, readLook } from '@shared/look'
 import { recordOnboardingFinished, shouldOnboard } from './onboarding'
 import {
   attachAudioEngine,
@@ -96,7 +116,13 @@ import type { PageStatus } from '@shared/page-status'
 import { createTray } from './tray'
 import { sidebarUrl } from '@shared/sidebar'
 import { setSleepTimer, startSleepTimer } from './sleep-timer'
-import { capsuleChromeCss, capsuleCss, isCapsuleTheme } from '@shared/capsule'
+import {
+  capsuleChromeCss,
+  capsuleColours,
+  capsuleCss,
+  hexToRgb,
+  isCapsuleTheme
+} from '@shared/capsule'
 import type { CapsuleOptions } from '@shared/capsule'
 import { rememberLastPage, startUrl } from './start-page'
 import { moveFocusFrom } from './focus-cycle'
@@ -128,7 +154,7 @@ import {
   setAudioAdBlocking
 } from './blocker'
 import type { Shell } from './window'
-import { SETTINGS, SETTING_KEYS } from '@shared/settings-schema'
+import { SETTINGS, SETTING_KEYS, isSettingKey } from '@shared/settings-schema'
 import type { SettingKey, Settings } from '@shared/settings-schema'
 import * as settings from './settings-store'
 import {
@@ -712,10 +738,18 @@ function showMainWindow(options: { hidden?: boolean } = {}): void {
   if (pillVisible()) hidePill()
   if (shell.window.isMinimized()) shell.window.restore()
   if (!shell.window.isVisible()) {
-    // Shut curtains first, so the window appears behind them, then part them.
-    coverWithCurtain(shell)
-    shell.window.show()
-    void playCurtain(shell, 'open')
+    // Shut curtains first, so the window appears behind them, then part them. The curtain view
+    // needs a frame or two to paint itself shut: shown at once, the window came up with the
+    // page in full view and the curtains parting over nothing (seen 2026-12-14).
+    const opening = shell
+    coverWithCurtain(opening)
+    setTimeout(() => {
+      if (opening.window.isDestroyed() || opening !== shell) return
+      opening.window.show()
+      opening.window.focus()
+      void playCurtain(opening, 'open')
+    }, 90)
+    return
   }
   shell.window.focus()
 }
@@ -768,12 +802,22 @@ function registerIpc(): void {
     if (fromChrome(e)) foldIntoPill()
   })
 
-  const fromPill = (event: Electron.IpcMainEvent): boolean =>
+  const fromPill = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
     pillView()?.webContents === event.sender
   ipcMain.on(CH.pillPlayback, (e, action: unknown) => {
     if (!fromPill(e)) return
     if (action === 'playPause' || action === 'next' || action === 'previous')
       pressPlayback(action)
+  })
+  ipcMain.handle(CH.pillVolume, (e, action: unknown) =>
+    fromPill(e) && (action === 'up' || action === 'down' || action === 'mute')
+      ? changeVolume(action)
+      : null
+  )
+  ipcMain.on(CH.pillCustomize, (e) => {
+    if (!fromPill(e)) return
+    hidePill()
+    openSettingsAt('customize')
   })
   // The pill's right-click menu. Each item has the pill close its curtains first (pillClosing),
   // then act through pillDone, like its ≡ button.
@@ -783,15 +827,81 @@ function registerIpc(): void {
       const view = pillView()
       if (view && !view.webContents.isDestroyed()) view.webContents.send(CH.pillClosing, action)
     }
+    const setting =
+      <K extends 'pill.size' | 'pill.colour' | 'pill.progress'>(key: K, value: Settings[K]) =>
+      () => {
+        settings.set(key, value)
+        applyLiveSettings()
+        broadcastSettings(settings.getAll())
+      }
+    const radio = <K extends 'pill.size' | 'pill.colour' | 'pill.progress'>(
+      key: K,
+      value: Settings[K],
+      label: string
+    ): Electron.MenuItemConstructorOptions => ({
+      label,
+      type: 'radio',
+      checked: settings.get(key) === value,
+      click: setting(key, value)
+    })
+    const playing = getNowPlaying()
     const window = pillWindow()
     Menu.buildFromTemplate([
       { label: 'Open ReSound', click: closing('expand') },
+      ...(playing
+        ? [
+            {
+              label: 'Open the showcase',
+              click: () => {
+                hidePill()
+                showMainWindow()
+                if (shell) openShowcase(shell)
+              }
+            }
+          ]
+        : []),
+      { type: 'separator' },
+      {
+        label: 'Size',
+        submenu: [
+          radio('pill.size', 'compact', 'Compact'),
+          radio('pill.size', 'regular', 'Regular'),
+          radio('pill.size', 'large', 'Large')
+        ]
+      },
+      {
+        label: 'Colour',
+        submenu: [
+          radio('pill.colour', 'accent', 'Your colour'),
+          radio('pill.colour', 'artwork', 'The artwork’s colour'),
+          radio('pill.colour', 'glass', 'Dark glass'),
+          radio('pill.colour', 'black', 'Black')
+        ]
+      },
+      {
+        label: 'Progress',
+        submenu: [
+          radio('pill.progress', 'line', 'A line along the bottom'),
+          radio('pill.progress', 'fill', 'The capsule fills up'),
+          radio('pill.progress', 'off', 'None')
+        ]
+      },
+      {
+        label: 'Spin the record',
+        type: 'checkbox',
+        checked: settings.get('pill.artSpin'),
+        click: () => {
+          settings.set('pill.artSpin', !settings.get('pill.artSpin'))
+          broadcastSettings(settings.getAll())
+        }
+      },
+      { label: 'Customize…', click: () => openSettingsAt('customize') },
+      { type: 'separator' },
       {
         label: 'Hide the pill',
         sublabel: 'The tray icon brings it back',
         click: closing('hide')
       },
-      { type: 'separator' },
       { label: 'Quit ReSound', click: closing('quit') }
     ]).popup(window ? { window } : {})
   })
@@ -990,7 +1100,15 @@ function registerIpc(): void {
   ipcMain.handle(CH.nowPlayingGet, (e) => (fromOurViews(e) ? getNowPlaying() : null))
   onNowPlayingChange(broadcastNowPlaying)
 
-  ipcMain.handle(CH.settingsGetAll, (e) => (fromSettingsUi(e) ? settings.getAll() : null))
+  // The pill and the curtains read Customize's settings; neither can write any.
+  ipcMain.handle(CH.settingsGetAll, (e) =>
+    fromSettingsUi(e) ||
+    e.sender === pillView()?.webContents ||
+    e.sender === shell?.curtain?.webContents
+      ? settings.getAll()
+      : null
+  )
+  ipcMain.handle(CH.artworkColourGet, (e) => (fromOurViews(e) ? artworkAccent() : null))
 
   // So the settings panel can say safe mode is on, rather than show settings that are not in force.
   ipcMain.handle(CH.safeModeGet, (e) => (fromSettingsUi(e) ? SAFE_MODE : null))
@@ -1109,6 +1227,15 @@ function registerIpc(): void {
 
   // `--bsc-cover` for themes: the artwork of what is playing, once per track.
   onNowPlayingChange((nowPlaying) => {
+    if (shell) {
+      // "Match the artwork": the cover's colour, then everything that wears it re-drawn.
+      noteArtwork(shell.content.webContents.session, nowPlaying?.artwork ?? '', () => {
+        if (settings.get('appearance.capsuleAccent') === 'artwork') applyLiveSettings()
+        broadcastArtworkColour()
+      })
+    }
+    noteTrackForNotification(nowPlaying)
+    notePillIdle()
     if (shell) setContentCover(shell, nowPlaying?.artwork ?? '')
     // SoundCloud shows its player bar while a track is loaded, and the Visualizer's strip with it.
     if (shell) setTrackLoaded(shell, nowPlaying !== null)
@@ -1273,6 +1400,18 @@ function registerIpc(): void {
     // to load — and broadcasting a snapshot taken beforehand would overwrite that correction
     // with the value the user just clicked, leaving a ticked checkbox over a blocker that is
     // doing nothing. That is the exact failure `applyBlocking` exists to prevent.
+    const next = settings.getAll()
+    broadcastSettings(next)
+    return next
+  })
+
+  // A Customize preset: many settings, one layout and one restyle of the page.
+  ipcMain.handle(CH.settingsSetMany, (e, values: unknown) => {
+    if (!fromSettingsUi(e) || typeof values !== 'object' || values === null) return null
+    for (const [key, value] of Object.entries(values)) {
+      if (isSettingKey(key)) settings.set(key, value)
+    }
+    applyLiveSettings()
     const next = settings.getAll()
     broadcastSettings(next)
     return next
@@ -1485,7 +1624,14 @@ function broadcastPresenceStatus(status: PresenceStatus): void {
 /** Tell every one of our own renderers about a settings change. */
 function broadcastSettings(next: Settings): void {
   if (!shell) return
-  for (const view of [shell.header, shell.settings, shell.onboarding]) {
+  for (const view of [
+    shell.header,
+    shell.settings,
+    shell.onboarding,
+    shell.sidebar,
+    shell.curtain,
+    pillView()
+  ]) {
     if (view && !view.webContents.isDestroyed()) {
       view.webContents.send(CH.settingsChanged, next)
     }
@@ -1575,6 +1721,7 @@ function applyChromeTheme(): void {
     [
       theme ? chromeCssFor(theme.sections, kind) : '',
       capsule,
+      lookChromeCss(readLook(settings.getAll())),
       glass && kind === 'header' ? glassHeaderCss() : ''
     ]
       .filter(Boolean)
@@ -1591,8 +1738,32 @@ function capsuleOptions(): CapsuleOptions {
     glass: settings.get('appearance.capsuleGlass'),
     roundness: settings.get('appearance.capsuleRoundness'),
     glow: settings.get('appearance.capsuleGlow'),
-    ambient: settings.get('appearance.capsuleAmbient')
+    ambient: settings.get('appearance.capsuleAmbient'),
+    ...(artworkAccent() ? { artworkColour: artworkAccent() ?? '' } : {})
   }
+}
+
+/** The accent as `r g b`, for the frame's sheet. */
+function accentRgb(): string {
+  return hexToRgb(capsuleColours(capsuleOptions()).accent).join(' ')
+}
+
+/**
+ * The full window, on Settings at one section: the pill's "Customize…". Settings opens if it is
+ * not, then is told the section once it has loaded (or at once, if it already had).
+ */
+function openSettingsAt(section: string): void {
+  showMainWindow()
+  const current = shell
+  if (!current) return
+  if (!current.settings) toggleSettings(current)
+  const view = current.settings
+  if (!view) return
+  const send = (): void => {
+    if (!view.webContents.isDestroyed()) view.webContents.send(CH.settingsOpenSection, section)
+  }
+  if (view.webContents.isLoading()) view.webContents.once('did-finish-load', send)
+  else send()
 }
 
 function applyLiveSettings(): void {
@@ -1607,11 +1778,15 @@ function applyLiveSettings(): void {
   setAutoUpdate(settings.get('general.checkForUpdates'))
   // The shortcuts belong to the app as well: the ones that work from other apps outlive the window.
   applyShortcuts(settings.getAll())
+  // The pill is the app's too: it outlives the window.
+  setPillSize(settings.get('pill.size'))
+  notePillIdle()
 
   if (!shell) {
     applyChromeTheme()
     return
   }
+  const look = readLook(settings.getAll())
   // Smaller than the setting where the window cannot hold SoundCloud's page (window.ts).
   setPageZoom(shell, settings.get('appearance.zoomFactor') / 100)
   nativeTheme.themeSource = settings.get('appearance.colorScheme')
@@ -1626,6 +1801,13 @@ function applyLiveSettings(): void {
     fullWidth: settings.get('appearance.fullWidthLayout'),
     theme: selectedTheme(),
     capsule: isCapsuleTheme(selectedTheme()) ? capsuleCss(capsuleOptions()) : '',
+    look: isCapsuleTheme(selectedTheme()) ? lookPageCss(look) : '',
+    frame: {
+      gap: look.frameGap,
+      radius: look.pageRadius,
+      sidebarRight: look.sidebarSide === 'right',
+      css: glassWanted() ? '' : frameCss(look, accentRgb())
+    },
     minimalNavigation: settings.get('appearance.minimalNavigation'),
     background: backgroundOptions(),
     playerButtons: settings.get('appearance.playerButtons'),
@@ -1760,9 +1942,85 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
         return false
       toggleSettings(shell)
       return true
-    }
+    },
     // Search settings is Settings' own: it hears its key itself.
+    'shortcuts.togglePill': () => {
+      if (pillVisible()) {
+        const view = pillView()
+        if (view && !view.webContents.isDestroyed())
+          view.webContents.send(CH.pillClosing, 'expand')
+      } else foldIntoPill()
+      return true
+    }
   }
+}
+
+/** The cover's colour, to every view of ours that draws with it. */
+function broadcastArtworkColour(): void {
+  const colour = artworkAccent()
+  for (const view of [shell?.sidebar, shell?.curtain, pillView()]) {
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.send(CH.artworkColourChanged, colour)
+    }
+  }
+}
+
+/**
+ * "Notify me when the track changes": one notification per new track, with its cover, only
+ * while ReSound is not the window in front (then the track is already in view).
+ */
+let notifiedTrack = ''
+function noteTrackForNotification(nowPlaying: NowPlaying | null): void {
+  if (!nowPlaying || !nowPlaying.title) return
+  const id = `${nowPlaying.url}|${nowPlaying.title}`
+  if (id === notifiedTrack) return
+  const first = notifiedTrack === ''
+  notifiedTrack = id
+  if (first || !nowPlaying.playing || !settings.get('general.trackNotifications')) return
+  if (!Notification.isSupported()) return
+  if (shell && shell.window.isVisible() && shell.window.isFocused()) return
+  const artwork = nowPlaying.artwork
+  const notify = (icon?: Electron.NativeImage): void => {
+    new Notification({
+      title: nowPlaying.title,
+      body: nowPlaying.artist,
+      silent: true,
+      ...(icon ? { icon } : {})
+    }).show()
+  }
+  if (shell && /^https:\/\/i\d*\.sndcdn\.com\//.test(artwork)) {
+    shell.content.webContents.session
+      .fetch(artwork)
+      .then(async (response) =>
+        response.ok
+          ? nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()))
+          : undefined
+      )
+      .then(
+        (icon) => notify(icon && !icon.isEmpty() ? icon.resize({ width: 128 }) : undefined),
+        () => notify()
+      )
+  } else notify()
+}
+
+/**
+ * "Hide when nothing is playing": the pill goes 4 seconds after the music stops, and comes back
+ * the moment it plays again.
+ */
+let idleTimer: ReturnType<typeof setTimeout> | null = null
+function notePillIdle(): void {
+  const playing = getNowPlaying()?.playing ?? false
+  if (!settings.get('pill.hideWhenIdle') || playing) {
+    if (idleTimer) clearTimeout(idleTimer)
+    idleTimer = null
+    setPillIdleHidden(false)
+    return
+  }
+  if (idleTimer) return
+  idleTimer = setTimeout(() => {
+    idleTimer = null
+    if (settings.get('pill.hideWhenIdle') && !getNowPlaying()?.playing) setPillIdleHidden(true)
+  }, 4000)
 }
 
 /** What the Background shows: the setting, unless the selected theme needs one (`@background`). */
