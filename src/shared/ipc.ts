@@ -47,6 +47,7 @@ export const CH = {
   toPill: 'pill:enter',
   // pill -> main
   pillPlayback: 'pill:playback',
+  pillSleep: 'pill:sleep',
   pillMenu: 'pill:menu',
   pillDone: 'pill:done',
   // main -> pill: its right-click menu was used; close the curtains, then answer pillDone
@@ -479,6 +480,8 @@ export type ChromeApi = {
 
   /** The pill player only: play/pause, next or previous, through main/playback.ts. */
   pillPlayback(action: 'playPause' | 'next' | 'previous'): void
+  /** The pill player only: set the sleep timer from its card (a `general.sleepTimer` option). */
+  pillSleep(choice: string): void
   /** The pill player only: show its right-click menu (Open, Hide, Quit). */
   pillMenu(): void
   /**

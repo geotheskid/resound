@@ -78,7 +78,9 @@
       if (seen.has(play.url) || play.url === nowPlaying?.url) continue
       seen.add(play.url)
       out.push(play)
-      if (out.length === 4) break
+      // While something plays the card also has its buttons: four tracks and the buttons were
+      // 33px taller than the card, which squashed the title into the list (seen 2026-12-14).
+      if (out.length === (nowPlaying ? 2 : 4)) break
     }
     return out
   })
@@ -91,6 +93,17 @@
   let toastTimer: ReturnType<typeof setTimeout> | null = null
   let typed = $state('')
   let typeTimer: ReturnType<typeof setTimeout> | null = null
+  // The card's sleep button steps through these, then back to off.
+  const sleepChoice = $derived<string>(values?.['general.sleepTimer'] ?? 'off')
+  function nextSleep(now: string): string {
+    return now === 'off' ? '30' : now === '30' ? '60' : now === '60' ? 'track' : 'off'
+  }
+  function sleepLabel(now: string): string {
+    if (now === 'off') return 'Sleep'
+    if (now === 'track') return 'Sleep · song'
+    return `Sleep · ${now === '60' ? '1 h' : `${now} min`}`
+  }
+
   /** When the sleep timer fires, as far as the pill saw it being set. */
   let sleepAt = $state<number | null>(null)
   let sleepTotal = 1
@@ -509,6 +522,13 @@
               title="Copy a picture of what’s playing">Copy card</button
             >
             <button onclick={() => window.bsc.pillPlayback('next')} title="Skip">Skip</button>
+            <button
+              class="sleep"
+              class:on={sleepChoice !== 'off'}
+              onclick={() => window.bsc.pillSleep(nextSleep(sleepChoice))}
+              title="Sleep timer: press again for longer, then off"
+              >{sleepLabel(sleepChoice)}</button
+            >
           </div>
         {/if}
       </div>
@@ -1151,6 +1171,9 @@
     flex-direction: column;
     gap: 3px;
   }
+  .card-side > * {
+    flex-shrink: 0;
+  }
   .card-side p {
     margin: 0;
     white-space: nowrap;
@@ -1249,8 +1272,10 @@
     margin-top: 6px;
   }
   .card-actions button {
+    flex: none;
+    white-space: nowrap;
     border-radius: 999px;
-    padding: 5px 12px;
+    padding: 5px 10px;
     font: inherit;
     font-size: 12px;
     font-weight: 650;
@@ -1259,6 +1284,10 @@
   }
   .card-actions button:hover {
     background: rgb(255 255 255 / 18%);
+  }
+  .card-actions button.sleep.on {
+    background: color-mix(in srgb, var(--halo) 45%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--halo) 80%, transparent);
   }
 
   /* Entrances other than the curtains: the capsule itself moves. */

@@ -2,6 +2,14 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.12.1
+
+- **A sleep button in the pill's card.** Press it for 30 minutes, again for an hour, again for the
+  end of this song, and once more to turn it off. It lights up in your accent while a timer is set.
+- Fixed: with a song playing, the pill's card was too full, and squashed the song's title and
+  artist into the recently played list. It now shows two recent tracks while its buttons are
+  there, and four when nothing plays.
+
 ## 0.12.0
 
 - **Match my desktop.** A new accent, in Settings → Themes → Accent (or "accent desktop" in the

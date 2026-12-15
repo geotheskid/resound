@@ -381,7 +381,7 @@ views:
 | `onWindowState`                                                      | subscribe       | pushed to header, embedded                                                                                                    |
 | `onSettingsChanged`                                                  | subscribe       | pushed to header, settings, onboarding, sidebar, curtain, pill (`broadcastSettings`)                                          |
 | `setSettings`                                                        | invoke          | `fromSettingsUi`; several settings at once (a Customize look), unknown keys dropped                                           |
-| `pillVolume`, `pillCustomize`                                        | invoke/send     | the pill only; volume through `changeVolume` (§23)                                                                            |
+| `pillVolume`, `pillCustomize`, `pillSleep`                           | invoke/send     | the pill only; volume through `changeVolume` (§23); sleep: off, 30, 60 or track                                               |
 | `getArtworkColour`, `onArtworkColour`                                | invoke/sub      | `fromOurViews`; pushed to the pill, curtain and sidebar when the cover's colour changes                                       |
 | `onSettingsOpenSection`                                              | subscribe       | pushed to the settings view: open on a section (the pill's "Customize…")                                                      |
 | `pillHover`, `pillSearch`                                            | send            | the pill only: the pointer over it and its card (main resizes), a search from the card                                        |

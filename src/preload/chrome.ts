@@ -142,6 +142,7 @@ const api: ChromeApi = {
   sidebarGo: (route: string) => ipcRenderer.send(CH.sidebarGo, route),
   toPill: () => ipcRenderer.send(CH.toPill),
   pillPlayback: (action) => ipcRenderer.send(CH.pillPlayback, action),
+  pillSleep: (choice) => ipcRenderer.send(CH.pillSleep, choice),
   pillMenu: () => ipcRenderer.send(CH.pillMenu),
   pillDone: (action) => ipcRenderer.send(CH.pillDone, action),
   onPillClosing: (cb) => subscribe(CH.pillClosing, cb),

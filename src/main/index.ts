@@ -861,6 +861,15 @@ function registerIpc(): void {
     if (action === 'playPause' || action === 'next' || action === 'previous')
       pressPlayback(action)
   })
+  ipcMain.on(CH.pillSleep, (e, choice: unknown) => {
+    // Only the timer's own options; anything else is dropped by the schema's coerce anyway.
+    if (!fromPill(e) || typeof choice !== 'string') return
+    if (!['off', '30', '60', 'track'].includes(choice)) return
+    settings.set('general.sleepTimer', choice)
+    applyLiveSettings()
+    broadcastSettings(settings.getAll())
+    soundSleepChanged()
+  })
   ipcMain.on(CH.pillHover, (e, state: unknown) => {
     if (!fromPill(e) || typeof state !== 'object' || state === null) return
     const { hover, peek } = state as { hover?: unknown; peek?: unknown }
