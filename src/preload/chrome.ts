@@ -143,6 +143,10 @@ const api: ChromeApi = {
   toPill: () => ipcRenderer.send(CH.toPill),
   pillPlayback: (action) => ipcRenderer.send(CH.pillPlayback, action),
   pillSleep: (choice) => ipcRenderer.send(CH.pillSleep, choice),
+  pillStretch: (width, height, done) =>
+    ipcRenderer.send(CH.pillStretch, { width, height, done }),
+  pillVisual: (shown) => ipcRenderer.send(CH.pillVisual, shown),
+  pillAction: (id) => ipcRenderer.send(CH.pillAction, id),
   pillMenu: () => ipcRenderer.send(CH.pillMenu),
   pillDone: (action) => ipcRenderer.send(CH.pillDone, action),
   onPillClosing: (cb) => subscribe(CH.pillClosing, cb),
@@ -160,6 +164,7 @@ const api: ChromeApi = {
   pillHover: (state) => ipcRenderer.send(CH.pillHover, state),
   onPillClickThrough: (cb: (on: boolean) => void) => subscribe(CH.pillClickThrough, cb),
   onPillLevel: (cb: (level: number) => void) => subscribe(CH.pillLevel, cb),
+  onPillBands: (cb: (bands: number[]) => void) => subscribe(CH.pillBands, cb),
   pillSearch: (query) => ipcRenderer.send(CH.pillSearch, query),
   onPillMakeCard: (cb: (how: 'copy' | 'save') => void) => subscribe(CH.pillMakeCard, cb),
   onPillDeath: (cb: () => void) => subscribe(CH.pillDeath, cb),

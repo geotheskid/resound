@@ -48,6 +48,10 @@ export const CH = {
   // pill -> main
   pillPlayback: 'pill:playback',
   pillSleep: 'pill:sleep',
+  pillStretch: 'pill:stretch',
+  pillVisual: 'pill:visual',
+  pillAction: 'pill:action',
+  pillBands: 'pill:bands',
   pillMenu: 'pill:menu',
   pillDone: 'pill:done',
   // main -> pill: its right-click menu was used; close the curtains, then answer pillDone
@@ -482,6 +486,14 @@ export type ChromeApi = {
   pillPlayback(action: 'playPause' | 'next' | 'previous'): void
   /** The pill player only: set the sleep timer from its card (a `general.sleepTimer` option). */
   pillSleep(choice: string): void
+  /** The pill only: its capsule's size while a grip is dragged; `done` keeps it as its shape. */
+  pillStretch(width: number, height: number, done: boolean): void
+  /** The pill only: whether it draws its visualizer now, so the engine listens only then. */
+  pillVisual(shown: boolean): void
+  /** The pill only: a quick button (`same-vibe`, `copy-link`, `lyrics-pane`). */
+  pillAction(id: string): void
+  /** Pushed to the pill while its visualizer is on screen: 32 levels, 0–1, ~30 a second. */
+  onPillBands(callback: (bands: number[]) => void): () => void
   /** The pill player only: show its right-click menu (Open, Hide, Quit). */
   pillMenu(): void
   /**

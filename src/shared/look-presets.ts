@@ -92,7 +92,6 @@ export const LOOK_PRESETS: LookPreset[] = [
       'look.tileRadius': 24,
       'look.frameGap': 14,
       'look.curtain': 'blinds',
-      'pill.size': 'large',
       'pill.progress': 'fill'
     }
   },
@@ -120,8 +119,7 @@ export const LOOK_PRESETS: LookPreset[] = [
       'look.sidebarHeadings': false,
       'look.equaliser': 'dots',
       'pill.colour': 'black',
-      'pill.glow': false,
-      'pill.size': 'compact'
+      'pill.glow': false
     }
   },
   {
@@ -247,7 +245,7 @@ export const LOOK_PRESETS: LookPreset[] = [
 ]
 
 /**
- * Customize settings a look never touches: where the pill sits, which look the day and night
+ * Customize and Pill settings a look never touches: where the pill sits, its shape and what it shows, which look the day and night
  * switch between, focus mode, sharing the colour, and your own picture as the icon.
  */
 export const KEPT_BY_PRESETS: readonly SettingKey[] = [
@@ -262,13 +260,22 @@ export const KEPT_BY_PRESETS: readonly SettingKey[] = [
   'pill.rememberPosition',
   'pill.screen',
   'pill.hideOnWorkspaces',
-  'pill.clickThrough'
+  'pill.clickThrough',
+  // The shape you stretched it to, and what you chose it should show (Settings → Pill).
+  'pill.size',
+  'pill.width',
+  'pill.height',
+  'pill.grips',
+  'pill.lyrics',
+  'pill.visualizer',
+  'pill.actions'
 ]
 
 /** The settings a preset resets before setting its own: all of Customize, and the accent's. */
 export const PRESET_KEYS: SettingKey[] = SETTING_KEYS.filter(
   (key) =>
-    (SETTINGS[key].section === 'customize' && !KEPT_BY_PRESETS.includes(key)) ||
+    ((SETTINGS[key].section === 'customize' || SETTINGS[key].section === 'pill') &&
+      !KEPT_BY_PRESETS.includes(key)) ||
     key === 'appearance.capsuleAccent' ||
     key === 'appearance.capsuleGlow' ||
     key === 'appearance.capsuleAmbient'

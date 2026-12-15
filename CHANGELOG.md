@@ -2,6 +2,29 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.13.0
+
+**Shape the pill any way you like**, and it rearranges itself to fit.
+
+- **Stretch it by its edges.** Point at the pill and handles show on its top edge and sides: drag
+  them to make it longer, shorter, taller or narrower. It stays put at its bottom centre and
+  remembers the shape. Settings → Pill → Width and Height set it exactly too.
+- **It adapts to the shape you make.** Long and thin, it is the capsule, with a small visualizer
+  once there is room. Squeeze it and it keeps what fits: the play button, then just the cover.
+  Pull it taller than about 120px and it becomes a card: a big cover beside (or, when tall and
+  narrow, above) the song, with the lyrics, the visualizer, a progress bar with times, playback
+  and volume buttons, and quick buttons.
+- **Lyrics in the card**: the line before, the line being sung and the next one, from LRCLIB, with
+  "Lyrics in the pill" on.
+- **A visualizer in the pill**: Bars, Mirror or Wave (Settings → Pill → Visualizer). It listens
+  only while it is drawn, so it costs nothing when it is not on screen.
+- **Quick buttons** on the card: Sleep, Same vibe, Copy link and Lyrics. They shrink to icons when
+  the card is narrow.
+- **Settings has a Pill tab of its own**, with every pill setting in five groups: size and shape,
+  look, what it shows, how it behaves, and placement. "Customize…" on the pill opens it.
+- The one-click looks in Customize no longer change the pill's size: its shape is yours.
+- Fixed: a pill grown taller could end up partly below the bottom of the screen.
+
 ## 0.12.2
 
 Faster on low-end laptops, with nothing taken away.

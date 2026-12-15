@@ -64,6 +64,7 @@ import {
   pillVisible,
   pillWindow,
   setPillSize,
+  stretchPill,
   setPillIdleHidden,
   setPillHover,
   setPillPlacement
@@ -870,6 +871,39 @@ function registerIpc(): void {
     broadcastSettings(settings.getAll())
     soundSleepChanged()
   })
+  // Stretched by a grip: the size so far, then (done) kept as "Your own shape".
+  ipcMain.on(CH.pillStretch, (e, shape: unknown) => {
+    if (!fromPill(e) || typeof shape !== 'object' || shape === null) return
+    const { width, height, done } = shape as {
+      width?: unknown
+      height?: unknown
+      done?: unknown
+    }
+    if (typeof width !== 'number' || typeof height !== 'number') return
+    if (!Number.isFinite(width) || !Number.isFinite(height)) return
+    stretchPill(width, height)
+    if (done === true) {
+      settings.set('pill.size', 'free')
+      settings.set('pill.width', Math.round(width))
+      settings.set('pill.height', Math.round(height))
+      broadcastSettings(settings.getAll())
+    }
+  })
+  ipcMain.on(CH.pillVisual, (e, shown: unknown) => {
+    if (!fromPill(e) || typeof shown !== 'boolean' || shown === pillVisualShown) return
+    pillVisualShown = shown
+    setAudioMood(!SAFE_MODE && (settings.get('pill.moodLight') || pillVisualShown))
+  })
+  // The card-shaped pill's quick buttons: only these, run as the palette runs them.
+  ipcMain.on(CH.pillAction, (e, id: unknown) => {
+    if (!fromPill(e) || typeof id !== 'string') return
+    if (!['same-vibe', 'copy-link', 'lyrics-pane'].includes(id)) return
+    if (id === 'lyrics-pane') {
+      writeSettings({ 'pill.lyrics': !settings.get('pill.lyrics') })
+      return
+    }
+    runPaletteCommand(`action:${id}`, '')
+  })
   ipcMain.on(CH.pillHover, (e, state: unknown) => {
     if (!fromPill(e) || typeof state !== 'object' || state === null) return
     const { hover, peek } = state as { hover?: unknown; peek?: unknown }
@@ -888,7 +922,7 @@ function registerIpc(): void {
   ipcMain.on(CH.pillCustomize, (e) => {
     if (!fromPill(e)) return
     hidePill()
-    openSettingsAt('customize')
+    openSettingsAt('pill')
   })
   // The pill's right-click menu. Each item has the pill close its curtains first (pillClosing),
   // then act through pillDone, like its ≡ button.
@@ -987,7 +1021,7 @@ function registerIpc(): void {
           broadcastSettings(settings.getAll())
         }
       },
-      { label: 'Customize…', click: () => openSettingsAt('customize') },
+      { label: 'Pill settings…', click: () => openSettingsAt('pill') },
       ...(playing
         ? [
             { type: 'separator' as const },
@@ -1898,7 +1932,7 @@ function applyLiveSettings(): void {
   // The shortcuts belong to the app as well: the ones that work from other apps outlive the window.
   applyShortcuts(settings.getAll())
   // The pill is the app's too: it outlives the window.
-  setPillSize(settings.get('pill.size'))
+  setPillSize(settings.get('pill.size'), pillShape())
   notePillIdle()
 
   if (!shell) {
@@ -2389,15 +2423,18 @@ function startExtras(): void {
   }
   powerMonitor.on('on-battery', powerChanged)
   powerMonitor.on('on-ac', powerChanged)
-  // The mood light: the beat's level to the pill, about 30 times a second while it is on.
+  // The mood light and the pill's visualizer: the beat to the pill, about 30 times a second,
+  // only while one of them is on screen.
   onVisualFrame((frame) => {
-    if (!settings.get('pill.moodLight')) return
+    const mood = settings.get('pill.moodLight')
+    if (!mood && !pillVisualShown) return
     const now = Date.now()
     if (now - moodSentAt < 33) return
     moodSentAt = now
     const view = pillView()
-    if (view && pillVisible() && !view.webContents.isDestroyed())
-      view.webContents.send(CH.pillLevel, moodLevel(frame.bands))
+    if (!view || !pillVisible() || view.webContents.isDestroyed()) return
+    if (mood) view.webContents.send(CH.pillLevel, moodLevel(frame.bands))
+    if (pillVisualShown) view.webContents.send(CH.pillBands, pillBands(frame.bands))
   })
   // The seasons and the day and night looks change on the hour: looked at once a minute.
   const everyMinute = (): void => {
@@ -2426,10 +2463,27 @@ function startExtras(): void {
   })
 }
 
+/** "Your own shape" (Settings → Pill): the capsule's width and height. */
+function pillShape(): { width: number; height: number } {
+  return { width: settings.get('pill.width'), height: settings.get('pill.height') }
+}
+
+/** The pill draws its visualizer (it is shaped as a card, and the setting is on). */
+let pillVisualShown = false
+
+/** 64 bands to the pill's 32, each pair's louder, rounded to two places (a small message). */
+function pillBands(bands: readonly number[]): number[] {
+  const out: number[] = []
+  for (let i = 0; i + 1 < bands.length; i += 2) {
+    out.push(Math.round(Math.max(bands[i] ?? 0, bands[i + 1] ?? 0) * 100) / 100)
+  }
+  return out
+}
+
 /** The 0.11.0 settings that belong to the app rather than the window: from applyLiveSettings. */
 function applyExtras(): void {
   const drawn = drawnSettings()
-  setPillSize(settings.get('pill.size'))
+  setPillSize(settings.get('pill.size'), pillShape())
   setPillPlacement({
     snap: settings.get('pill.snap'),
     remember: settings.get('pill.rememberPosition'),
@@ -2438,7 +2492,7 @@ function applyExtras(): void {
     clickThrough: settings.get('pill.clickThrough')
   })
   applySound(settings.getAll())
-  setAudioMood(!SAFE_MODE && drawn['pill.moodLight'])
+  setAudioMood(!SAFE_MODE && (drawn['pill.moodLight'] || pillVisualShown))
   // The pill's lyric line: LRCLIB is asked only while it is turned on (CLAUDE.md §18).
   setLyricsWanted('pill', settings.get('pill.lyrics'))
   setStartAtLogin(settings.get('general.startAtLogin'))

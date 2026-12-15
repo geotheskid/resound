@@ -18,6 +18,8 @@ export const SECTIONS = [
   'appearance',
   'themes',
   'customize',
+  // The pill player: its size and shape, what it shows, and where it goes.
+  'pill',
   'sound',
   'discord',
   'plugins',
@@ -41,6 +43,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   appearance: 'Appearance',
   themes: 'Themes',
   customize: 'Customize',
+  pill: 'Pill',
   sound: 'Sound',
   discord: 'Discord',
   plugins: 'Plugins',
@@ -863,118 +866,50 @@ export const SETTINGS = {
   'pill.size': {
     kind: 'enum',
     default: 'regular',
-    options: ['dot', 'compact', 'regular', 'large'],
-    labels: { dot: 'Tiny dot', compact: 'Compact', regular: 'Regular', large: 'Large' },
-    label: 'Size',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'Tiny dot grows into the pill when you point at it; Compact drops the track name; Large adds volume buttons.'
-  },
-  'pill.colour': {
-    kind: 'enum',
-    default: 'accent',
-    options: ['accent', 'artwork', 'glass', 'black'],
+    options: ['dot', 'compact', 'regular', 'large', 'free'],
     labels: {
-      accent: 'Your colour',
-      artwork: 'The artwork’s colour',
-      glass: 'Dark glass',
-      black: 'Black'
+      dot: 'Tiny dot',
+      compact: 'Compact',
+      regular: 'Regular',
+      large: 'Large',
+      free: 'Your own shape'
     },
-    label: 'Colour',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'The capsule’s own colour.'
+    label: 'Size',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'Tiny dot grows into the pill when you point at it. Your own shape is the width and height below, or whatever you stretch it to.'
   },
-  'pill.opacity': {
+  'pill.width': {
     kind: 'number',
-    default: 100,
-    min: 40,
-    max: 100,
-    step: 5,
-    unit: '%',
+    default: 440,
+    min: 64,
+    max: 900,
+    step: 4,
     slider: true,
-    label: 'Opacity',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'Lower lets what is under the pill show through.'
+    label: 'Width',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'For Your own shape. Dragging the pill’s edges sets it too.'
   },
-  'pill.artShape': {
-    kind: 'enum',
-    default: 'circle',
-    options: ['circle', 'rounded', 'square'],
-    labels: { circle: 'Round, like a record', rounded: 'Rounded square', square: 'Square' },
-    label: 'Artwork shape',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'How the cover is cut on the pill.'
+  'pill.height': {
+    kind: 'number',
+    default: 76,
+    min: 56,
+    max: 560,
+    step: 4,
+    slider: true,
+    label: 'Height',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'Taller than about 120 and the pill becomes a card, with room for lyrics and a visualizer.'
   },
-  'pill.artSpin': {
+  'pill.grips': {
     kind: 'boolean',
     default: true,
-    label: 'Spin the record',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'The round cover turns slowly while music plays.'
-  },
-  'pill.progress': {
-    kind: 'enum',
-    default: 'line',
-    options: ['line', 'fill', 'off'],
-    labels: { line: 'A line along the bottom', fill: 'The capsule fills up', off: 'None' },
-    label: 'Progress',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'How the pill shows how far into the track you are.'
-  },
-  'pill.time': {
-    kind: 'boolean',
-    default: true,
-    label: 'Show the time',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'Time played and the track’s length, under the artist.'
-  },
-  'pill.marquee': {
-    kind: 'boolean',
-    default: true,
-    label: 'Scroll long titles',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'A title too long to fit slides along so all of it can be read.'
-  },
-  'pill.entrance': {
-    kind: 'enum',
-    default: 'curtains',
-    options: ['curtains', 'pop', 'slide', 'fade'],
-    labels: { curtains: 'Curtains', pop: 'Pop', slide: 'Slide up', fade: 'Fade' },
-    label: 'Appears with',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'The animation as the pill shows and hides.'
-  },
-  'pill.glow': {
-    kind: 'boolean',
-    default: true,
-    label: 'Glow around the pill',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'A soft halo in its colour.'
-  },
-  'pill.volume': {
-    kind: 'boolean',
-    default: true,
-    label: 'Scroll to change the volume',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'Over the pill, the mouse wheel turns ReSound’s volume up and down.'
-  },
-  'pill.hideWhenIdle': {
-    kind: 'boolean',
-    default: false,
-    label: 'Hide when nothing is playing',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'The pill fades away while paused and comes back when music plays.'
+    label: 'Stretch by its edges',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'Point at the pill and drag its top edge, sides or top corners to any shape.'
   },
   'pill.skin': {
     kind: 'enum',
@@ -988,72 +923,196 @@ export const SETTINGS = {
       crystal: 'Crystal'
     },
     label: 'Skin',
-    section: 'customize',
-    group: 'Pill player',
+    section: 'pill',
+    group: 'Size and shape',
     help: 'How the pill is drawn. Every skin has the same buttons.'
   },
-  'pill.peek': {
+  'pill.artShape': {
+    kind: 'enum',
+    default: 'circle',
+    options: ['circle', 'rounded', 'square'],
+    labels: { circle: 'Round, like a record', rounded: 'Rounded square', square: 'Square' },
+    label: 'Artwork shape',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'How the cover is cut on the pill.'
+  },
+  'pill.opacity': {
+    kind: 'number',
+    default: 100,
+    min: 40,
+    max: 100,
+    step: 5,
+    unit: '%',
+    slider: true,
+    label: 'Opacity',
+    section: 'pill',
+    group: 'Size and shape',
+    help: 'Lower lets what is under the pill show through.'
+  },
+  'pill.colour': {
+    kind: 'enum',
+    default: 'accent',
+    options: ['accent', 'artwork', 'glass', 'black'],
+    labels: {
+      accent: 'Your colour',
+      artwork: 'The artwork’s colour',
+      glass: 'Dark glass',
+      black: 'Black'
+    },
+    label: 'Colour',
+    section: 'pill',
+    group: 'Look',
+    help: 'The capsule’s own colour.'
+  },
+  'pill.glow': {
     kind: 'boolean',
     default: true,
-    label: 'Card on hover',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'Point at the pill for a big cover, your recent tracks and a search box.'
+    label: 'Glow around the pill',
+    section: 'pill',
+    group: 'Look',
+    help: 'A soft halo in its colour.'
   },
-  'pill.lyrics': {
+  'pill.artSpin': {
     kind: 'boolean',
-    default: false,
-    label: 'Lyrics in the pill',
-    section: 'customize',
-    group: 'Pill player',
-    help: 'The line being sung, under the title. Asks LRCLIB for the lyrics, like the lyrics pane.'
+    default: true,
+    label: 'Spin the record',
+    section: 'pill',
+    group: 'Look',
+    help: 'The round cover turns slowly while music plays.'
+  },
+  'pill.entrance': {
+    kind: 'enum',
+    default: 'curtains',
+    options: ['curtains', 'pop', 'slide', 'fade'],
+    labels: { curtains: 'Curtains', pop: 'Pop', slide: 'Slide up', fade: 'Fade' },
+    label: 'Appears with',
+    section: 'pill',
+    group: 'Look',
+    help: 'The animation as the pill shows and hides.'
+  },
+  'pill.progress': {
+    kind: 'enum',
+    default: 'line',
+    options: ['line', 'fill', 'off'],
+    labels: { line: 'A line along the bottom', fill: 'The capsule fills up', off: 'None' },
+    label: 'Progress',
+    section: 'pill',
+    group: 'Look',
+    help: 'How the pill shows how far into the track you are.'
+  },
+  'pill.marquee': {
+    kind: 'boolean',
+    default: true,
+    label: 'Scroll long titles',
+    section: 'pill',
+    group: 'Look',
+    help: 'A title too long to fit slides along so all of it can be read.'
   },
   'pill.moodLight': {
     kind: 'boolean',
     default: false,
     label: 'Mood light',
-    section: 'customize',
-    group: 'Pill player',
+    section: 'pill',
+    group: 'Look',
     help: 'The pill’s glow pulses with the beat. Runs ReSound’s audio engine while it’s on.'
   },
   'pill.timerRing': {
     kind: 'boolean',
     default: true,
     label: 'Sleep timer ring',
-    section: 'customize',
-    group: 'Pill player',
+    section: 'pill',
+    group: 'Look',
     help: 'A ring around the cover counts down the sleep timer.'
+  },
+  'pill.time': {
+    kind: 'boolean',
+    default: true,
+    label: 'Show the time',
+    section: 'pill',
+    group: 'What it shows',
+    help: 'Time played and the track’s length, under the artist.'
+  },
+  'pill.lyrics': {
+    kind: 'boolean',
+    default: false,
+    label: 'Lyrics in the pill',
+    section: 'pill',
+    group: 'What it shows',
+    help: 'The line being sung, under the title; three lines on a card shape. Asks LRCLIB for the lyrics, like the lyrics pane.'
+  },
+  'pill.visualizer': {
+    kind: 'enum',
+    default: 'bars',
+    options: ['off', 'bars', 'mirror', 'wave'],
+    labels: { off: 'Off', bars: 'Bars', mirror: 'Mirrored bars', wave: 'Wave' },
+    label: 'Visualizer',
+    section: 'pill',
+    group: 'What it shows',
+    help: 'What is heard, drawn in the pill when it is shaped as a card. It listens only while it is on screen.'
+  },
+  'pill.actions': {
+    kind: 'boolean',
+    default: true,
+    label: 'Quick buttons',
+    section: 'pill',
+    group: 'What it shows',
+    help: 'Sleep, Same vibe, Copy link and Lyrics, on the pill when it is shaped as a card.'
+  },
+  'pill.peek': {
+    kind: 'boolean',
+    default: true,
+    label: 'Card on hover',
+    section: 'pill',
+    group: 'What it shows',
+    help: 'Point at the pill for a big cover, your recent tracks and a search box.'
+  },
+  'pill.volume': {
+    kind: 'boolean',
+    default: true,
+    label: 'Scroll to change the volume',
+    section: 'pill',
+    group: 'How it behaves',
+    help: 'Over the pill, the mouse wheel turns ReSound’s volume up and down.'
   },
   'pill.gestures': {
     kind: 'boolean',
     default: true,
     label: 'Swipe to skip',
-    section: 'customize',
-    group: 'Pill player',
+    section: 'pill',
+    group: 'How it behaves',
     help: 'Swipe sideways on a touchpad over the pill to skip back or forward.'
   },
   'pill.clickThrough': {
     kind: 'boolean',
     default: false,
     label: 'Clicks pass through',
-    section: 'customize',
-    group: 'Pill player',
+    section: 'pill',
+    group: 'How it behaves',
     help: 'The pill ignores the mouse, so it never blocks what’s under it. Turn it off from the tray.'
+  },
+  'pill.hideWhenIdle': {
+    kind: 'boolean',
+    default: false,
+    label: 'Hide when nothing is playing',
+    section: 'pill',
+    group: 'How it behaves',
+    help: 'The pill fades away while paused and comes back when music plays.'
   },
   'pill.snap': {
     kind: 'boolean',
     default: true,
     label: 'Snap to edges',
-    section: 'customize',
-    group: 'Pill placement',
+    section: 'pill',
+    group: 'Placement',
     help: 'Let go near a screen edge or corner and the pill clicks into place. Hyprland only.'
   },
   'pill.rememberPosition': {
     kind: 'boolean',
     default: true,
     label: 'Remember where it was',
-    section: 'customize',
-    group: 'Pill placement',
+    section: 'pill',
+    group: 'Placement',
     help: 'The pill comes back where you left it. Hyprland only.'
   },
   'pill.screen': {
@@ -1062,16 +1121,16 @@ export const SETTINGS = {
     options: ['remember', 'mouse'],
     labels: { remember: 'The one it was on', mouse: 'The one the mouse is on' },
     label: 'Screen',
-    section: 'customize',
-    group: 'Pill placement',
+    section: 'pill',
+    group: 'Placement',
     help: 'Which screen the pill appears on. Hyprland only.'
   },
   'pill.hideOnWorkspaces': {
     kind: 'string',
     default: '',
     label: 'Hide on workspaces',
-    section: 'customize',
-    group: 'Pill placement',
+    section: 'pill',
+    group: 'Placement',
     help: 'Workspace numbers or names, separated by commas, like 5, 6. Hyprland only.'
   },
   'look.wallpaper': {

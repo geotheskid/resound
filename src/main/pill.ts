@@ -43,7 +43,17 @@ export const PILL_SIZES = {
   regular: { width: 472, height: 108 },
   large: { width: 592, height: 128 }
 } as const
-export type PillSize = keyof typeof PILL_SIZES
+/** A named size, or `free`: the shape the listener stretched it to (`pill.width` × `pill.height`). */
+export type PillSize = keyof typeof PILL_SIZES | 'free'
+/** Around the capsule, for its glow: the window is this much wider and taller than it. */
+export const PILL_MARGIN = 32
+/** The smallest and largest capsule a stretch can make (CSS px; kept equal to the schema's). */
+export const FREE_LIMITS = {
+  minWidth: 64,
+  maxWidth: 900,
+  minHeight: 56,
+  maxHeight: 560
+} as const
 export const PILL_WIDTH = PILL_SIZES.regular.width
 export const PILL_HEIGHT = PILL_SIZES.regular.height
 /** The card over the pill while it is pointed at ("Card on hover"). */
@@ -63,6 +73,8 @@ export type PillPlacement = {
 let win: BaseWindow | null = null
 let view: WebContentsView | null = null
 let size: PillSize = 'regular'
+/** The capsule's own size while `size` is `free`. */
+let free = { width: 440, height: 76 }
 let hover = false
 let peek = false
 let placement: PillPlacement = {
@@ -87,7 +99,12 @@ function positionFile(): string {
 
 /** The size the window should be now: its size, opened from a dot, with its card or not. */
 function wantedSize(): { width: number; height: number } {
-  const base = size === 'dot' && (hover || peek) ? PILL_SIZES.compact : PILL_SIZES[size]
+  const base =
+    size === 'free'
+      ? { width: free.width + PILL_MARGIN, height: free.height + PILL_MARGIN }
+      : size === 'dot' && (hover || peek)
+        ? PILL_SIZES.compact
+        : PILL_SIZES[size]
   return peek
     ? { width: Math.max(base.width, PEEK_MIN_WIDTH), height: base.height + PEEK_HEIGHT }
     : base
@@ -100,8 +117,17 @@ function wantedSize(): { width: number; height: number } {
  */
 /** Resizes run one after another, so a hover and a peek in quick succession never cross. */
 let sizing: Promise<void> = Promise.resolve()
+/** One resize waiting is enough: it reads the newest wanted size when it runs (a stretch sends
+ * many in a row, and each takes Hyprland a few round trips). */
+let sizeQueued = false
 function queueSize(): void {
-  sizing = sizing.then(applySize, applySize)
+  if (sizeQueued) return
+  sizeQueued = true
+  const run = (): Promise<void> => {
+    sizeQueued = false
+    return applySize()
+  }
+  sizing = sizing.then(run, run)
 }
 
 async function applySize(): Promise<void> {
@@ -125,17 +151,38 @@ async function applySize(): Promise<void> {
         width: client.size[0],
         height: client.size[1]
       }
-      const next = anchorBottomCentre(old, width, height)
+      let next: { x: number; y: number } = anchorBottomCentre(old, width, height)
+      // A shape of your own can be taller than the room above it: keep it on its screen.
+      const list = await monitors()
+      const monitor = list.find(
+        (m) =>
+          old.x + old.width / 2 >= m.x &&
+          old.x + old.width / 2 < m.x + m.width &&
+          old.y + old.height / 2 >= m.y &&
+          old.y + old.height / 2 < m.y + m.height
+      )
+      if (monitor) next = clampInto({ ...next, width, height }, usableArea(monitor, 0))
       // Hyprland resizes a floating window about its centre, and only once the client has
       // drawn the new size: moving it before then was undone, and the pill crept up by half
-      // the card's height each time the card opened (seen 2026-12-14). So wait for the size.
-      for (let round = 0; round < 20; round += 1) {
-        const now = await findWindow(PILL_TITLE)
-        if (shown.isDestroyed()) return
-        if (now && now.size[0] === width && now.size[1] === height) break
-        await new Promise((resolve) => setTimeout(resolve, 30))
+      // the card's height each time the card opened (seen 2026-12-14). So wait for the size,
+      // move, and move again if the resize landed after the move (a big stretch drew late
+      // and the pill ran off the bottom of the screen, 2026-12-14).
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        for (let round = 0; round < 40; round += 1) {
+          const now = await findWindow(PILL_TITLE)
+          if (shown.isDestroyed()) return
+          if (now && now.size[0] === width && now.size[1] === height) break
+          await new Promise((resolve) => setTimeout(resolve, 30))
+        }
+        await moveWindow(client.address, next.x, next.y)
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        const landed = await findWindow(PILL_TITLE)
+        if (shown.isDestroyed() || !landed) return
+        if (landed.at[0] === next.x && landed.at[1] === next.y) break
+        // Another size was asked meanwhile: that resize places it.
+        const wanted = wantedSize()
+        if (wanted.width !== width || wanted.height !== height) break
       }
-      await moveWindow(client.address, next.x, next.y)
     }
     return
   }
@@ -143,10 +190,27 @@ async function applySize(): Promise<void> {
   view?.setBounds({ x: 0, y: 0, width, height })
 }
 
-/** Resize the pill (Customize → Pill player → Size), keeping its bottom centre where it is. */
-export function setPillSize(next: PillSize): void {
-  if (next === size) return
+const clampFree = (width: number, height: number): { width: number; height: number } => ({
+  width: Math.round(Math.min(FREE_LIMITS.maxWidth, Math.max(FREE_LIMITS.minWidth, width))),
+  height: Math.round(Math.min(FREE_LIMITS.maxHeight, Math.max(FREE_LIMITS.minHeight, height)))
+})
+
+/**
+ * Resize the pill (Settings → Pill → Size, or the shape it was stretched to), keeping its
+ * bottom centre where it is.
+ */
+export function setPillSize(next: PillSize, shape?: { width: number; height: number }): void {
+  const nextFree = shape ? clampFree(shape.width, shape.height) : free
+  if (next === size && nextFree.width === free.width && nextFree.height === free.height) return
   size = next
+  free = nextFree
+  queueSize()
+}
+
+/** While the listener stretches it by a grip: the capsule's size so far. */
+export function stretchPill(width: number, height: number): void {
+  size = 'free'
+  free = clampFree(width, height)
   queueSize()
 }
 

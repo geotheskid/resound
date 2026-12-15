@@ -32,7 +32,10 @@ describe('Customize presets', () => {
   it('reset every Customize setting and the accent', () => {
     expect(PRESET_KEYS).toContain('appearance.capsuleAccent')
     expect(PRESET_KEYS).toContain('look.curtain')
-    expect(PRESET_KEYS).toContain('pill.size')
+    expect(PRESET_KEYS).toContain('pill.skin')
+    // The pill's shape is the listener's own: a look never resets it (0.13.0).
+    expect(PRESET_KEYS).not.toContain('pill.size')
+    expect(PRESET_KEYS).not.toContain('pill.width')
     expect(PRESET_KEYS).not.toContain('general.launchAs')
   })
 })

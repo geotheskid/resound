@@ -13,6 +13,7 @@
   import { tickOnPress } from '../lib/clicks'
   import { startFrameClock } from '../lib/frame-clock'
   import { drawNowPlayingCard } from './card'
+  import PillVisualizer from './PillVisualizer.svelte'
 
   /*
    * The pill player: one capsule floating over every app. It shows what SoundCloud is playing and
@@ -49,12 +50,157 @@
   let hoverTimer: ReturnType<typeof setTimeout> | null = null
   let leaveTimer: ReturnType<typeof setTimeout> | null = null
   let windowHeight = $state(window.innerHeight)
+  let windowWidth = $state(window.innerWidth)
+
+  // ── Your own shape (0.13.0) ────────────────────────────────────────────────────────────
+  // `pill.size` = `free`: the capsule is `pill.width` × `pill.height`, or what a grip is being
+  // dragged to, never more than the window has room for (main resizes it a moment behind).
+  const free = $derived(size === 'free')
+  let stretch = $state<{ width: number; height: number } | null>(null)
+  const capW = $derived(
+    Math.round(
+      Math.max(64, Math.min(stretch?.width ?? values?.['pill.width'] ?? 440, windowWidth - 32))
+    )
+  )
+  const capH = $derived(
+    Math.round(
+      Math.max(
+        56,
+        Math.min(stretch?.height ?? values?.['pill.height'] ?? 76, windowHeight - 32)
+      )
+    )
+  )
+  /**
+   * What the shape makes of the pill: a `bar` (the capsule), a `card` (wide: the artwork beside
+   * everything else) or `tall` (the artwork above it). Named sizes are always a bar.
+   */
+  const shape = $derived<'bar' | 'wide' | 'tall'>(
+    !free || capH < 120 ? 'bar' : capW >= capH * 1.25 ? 'wide' : 'tall'
+  )
+  /** A bar of your own shape takes the inner sizes of the named size nearest its height. */
+  const freeBarSize = $derived(capH < 68 ? 'compact' : capH < 90 ? 'regular' : 'large')
+
   /** What is drawn: a dot opens into the compact pill while pointed at. */
-  const shownSize = $derived(size === 'dot' ? (hover || peek ? 'compact' : 'dot') : size)
+  const shownSize = $derived(
+    free ? freeBarSize : size === 'dot' ? (hover || peek ? 'compact' : 'dot') : size
+  )
   /** The height the capsule's own part of the window has, under the card. */
   const SLOT: Record<string, number> = { dot: 76, compact: 96, regular: 108, large: 128 }
-  const slot = $derived(SLOT[shownSize] ?? 108)
+  const slot = $derived(free ? capH + 32 : (SLOT[shownSize] ?? 108))
   const cardRoom = $derived(peek && windowHeight >= slot + 200)
+  /** A bar of your own shape shows the title from 250px wide, all three buttons from 200. */
+  const barText = $derived(free ? capW >= 250 : shownSize !== 'compact' && shownSize !== 'dot')
+
+  // The card shapes: what fits, in this order (the controls always do).
+  const PAD = 16
+  const artSize = $derived(
+    shape === 'wide'
+      ? Math.round(Math.min(capH - PAD * 2, capW * 0.42))
+      : Math.round(Math.min(capW - PAD * 2, capH * 0.42))
+  )
+  const bodyHeight = $derived(shape === 'wide' ? capH - PAD * 2 : capH - PAD * 2 - artSize - 12)
+  /** The column beside (or under) the artwork: below 330px the quick buttons drop their words. */
+  const bodyWidth = $derived(shape === 'wide' ? capW - PAD * 2 - artSize - 16 : capW - PAD * 2)
+  const room = $derived.by(() => {
+    let left = bodyHeight - 124
+    const actions = (values?.['pill.actions'] ?? true) && left >= 36
+    if (actions) left -= 36
+    const lyricsRoom = (values?.['pill.lyrics'] ?? false) && left >= 66
+    if (lyricsRoom) left -= 66
+    const visual = (values?.['pill.visualizer'] ?? 'bars') !== 'off' && left >= 24
+    return { actions, lyrics: lyricsRoom, visual }
+  })
+  let bands = $state<number[]>([])
+  const visualLook = $derived.by((): 'bars' | 'mirror' | 'wave' => {
+    const chosen = values?.['pill.visualizer'] ?? 'bars'
+    return chosen === 'off' ? 'bars' : chosen
+  })
+  /** A long bar of your own shape has room for a little one between the words and buttons. */
+  const barVisual = $derived(
+    free &&
+      shape === 'bar' &&
+      capW >= 560 &&
+      capH >= 64 &&
+      (values?.['pill.visualizer'] ?? 'bars') !== 'off'
+  )
+  /** The visualizer is drawn now: main asks the engine to listen only then. */
+  const visualOn = $derived(
+    ((shape !== 'bar' && room.visual) || barVisual) && stage === 'open' && nowPlaying !== null
+  )
+  $effect(() => {
+    window.bsc.pillVisual(visualOn)
+    if (!visualOn) bands = []
+  })
+  /** The line before, the one being sung, and the one after. */
+  const lyricTrio = $derived.by((): [string, string, string] => {
+    if (lyrics.state !== 'synced' || !nowPlaying || lyrics.track.title !== nowPlaying.title)
+      return [
+        '',
+        lyrics.state === 'loading' ? 'Looking for lyrics…' : 'No synced lyrics for this song',
+        ''
+      ]
+    const at = (i: number): string =>
+      lyrics.state === 'synced' ? (lyrics.lines[i]?.text ?? '') : ''
+    return [
+      at(lyricIndex - 1),
+      lyricIndex >= 0 ? at(lyricIndex) || '♪' : '♪',
+      at(lyricIndex + 1)
+    ]
+  })
+
+  // The card shapes have everything the hover card would: it closes if one is formed under it.
+  $effect(() => {
+    if ((shape !== 'bar' || capW < 250) && peek) {
+      peek = false
+      window.bsc.pillHover({ hover, peek: false })
+    }
+  })
+
+  // Stretching by a grip. The capsule stays centred at the bottom of its window (main keeps
+  // that), so the size comes straight from where the pointer is: twice its distance from the
+  // middle for a side, its height above the bottom for the top.
+  let stretchSent = 0
+  function startStretch(event: PointerEvent, sides: { top: boolean; x: -1 | 0 | 1 }): void {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const grip = event.currentTarget as HTMLElement
+    grip.setPointerCapture(event.pointerId)
+    if (hoverTimer) clearTimeout(hoverTimer)
+    hoverTimer = null
+    if (peek) {
+      peek = false
+      window.bsc.pillHover({ hover: true, peek: false })
+    }
+    const startW = capW
+    const startH = capH
+    const shapeAt = (e: PointerEvent): { width: number; height: number } => ({
+      width: sides.x === 0 ? startW : Math.abs(e.clientX - window.innerWidth / 2) * 2,
+      height: sides.top ? window.innerHeight - 16 - e.clientY : startH
+    })
+    const move = (e: PointerEvent): void => {
+      const next = shapeAt(e)
+      stretch = {
+        width: Math.round(Math.min(900, Math.max(64, next.width))),
+        height: Math.round(Math.min(560, Math.max(56, next.height)))
+      }
+      const at = performance.now()
+      if (at - stretchSent < 50) return
+      stretchSent = at
+      window.bsc.pillStretch(stretch.width, stretch.height, false)
+    }
+    const up = (): void => {
+      grip.removeEventListener('pointermove', move)
+      grip.removeEventListener('pointerup', up)
+      grip.removeEventListener('pointercancel', up)
+      if (stretch) window.bsc.pillStretch(stretch.width, stretch.height, true)
+      // The settings come back with the shape kept; until then, hold it.
+      setTimeout(() => (stretch = null), 600)
+    }
+    grip.addEventListener('pointermove', move)
+    grip.addEventListener('pointerup', up)
+    grip.addEventListener('pointercancel', up)
+  }
   const skin = $derived(values?.['pill.skin'] ?? 'capsule')
   let lyrics = $state<LyricsState>({ state: 'idle' })
   let lyricIndex = $state(-1)
@@ -246,7 +392,7 @@
       hover = true
       window.bsc.pillHover({ hover: true, peek })
     }
-    if (!peek && values?.['pill.peek'] && !hoverTimer) {
+    if (!peek && values?.['pill.peek'] && shape === 'bar' && capW >= 250 && !hoverTimer) {
       hoverTimer = setTimeout(() => {
         hoverTimer = null
         if (!hover) return
@@ -359,6 +505,7 @@
     tickClock()
     const onResize = (): void => {
       windowHeight = window.innerHeight
+      windowWidth = window.innerWidth
     }
     window.addEventListener('resize', onResize)
     const offLyrics = window.bsc.onLyrics((next) => {
@@ -373,6 +520,9 @@
     })
     const offLevel = window.bsc.onPillLevel((next) => {
       level = next
+    })
+    const offBands = window.bsc.onPillBands((next) => {
+      bands = next
     })
     const offThrough = window.bsc.onPillClickThrough((on) => {
       clickThrough = on
@@ -419,6 +569,8 @@
       window.removeEventListener('resize', onResize)
       offLyrics()
       offLevel()
+      offBands()
+      window.bsc.pillVisual(false)
       offThrough()
       offCard()
       offDeath()
@@ -554,8 +706,28 @@
           !(values?.['pill.moodLight'] ?? false)}
         aria-hidden="true"
       ></span>
+      {#if (values?.['pill.grips'] ?? true) && !clickThrough && size !== 'dot'}
+        <!-- Grips to stretch it by: the top edge, the sides and the top corners. -->
+        {#each [{ k: 'top', top: true, x: 0 }, { k: 'left', top: false, x: -1 }, { k: 'right', top: false, x: 1 }, { k: 'tl', top: true, x: -1 }, { k: 'tr', top: true, x: 1 }] as const as grip (grip.k)}
+          <span
+            class="grip {grip.k}"
+            class:show={hover && !peek}
+            aria-hidden="true"
+            onpointerdown={(event) => startStretch(event, { top: grip.top, x: grip.x })}
+          ></span>
+        {/each}
+      {/if}
       <div
-        class="pill {shownSize} enter-{entrance} skin-{skin}"
+        class="pill {shownSize} enter-{entrance} skin-{skin} shape-{shape}"
+        class:free
+        class:tight={free && shape === 'bar' && capW < 200}
+        class:tiny={free && shape === 'bar' && capW < 130}
+        style:width={free ? `${capW}px` : null}
+        style:height={free ? `${capH}px` : null}
+        style:--h={free && shape === 'bar' ? `${capH}px` : null}
+        style:--art={free && shape === 'bar'
+          ? `${Math.round(Math.min(capH - 18, capH * 0.78))}px`
+          : null}
         class:shown
         class:animate={look.motion !== 'off'}
         class:playing={nowPlaying?.playing}
@@ -581,67 +753,41 @@
           <span class="fill" style:transform={`scaleX(${progress})`} aria-hidden="true"></span>
         {/if}
 
-        <div
-          class="art {values?.['pill.artShape'] ?? 'circle'}"
-          class:spin={(values?.['pill.artSpin'] ?? true) &&
-            (values?.['pill.artShape'] ?? 'circle') === 'circle' &&
-            look.motion === 'full'}
-          aria-hidden="true"
-          ondblclick={() => close(() => window.bsc.pillDone('expand'))}
-        >
-          {#key nowPlaying?.artwork ?? ''}
+        {#if shape !== 'bar'}
+          <div class="lay {shape}" style:--art-size={`${artSize}px`} style:--pad={`${PAD}px`}>
             <div
-              class="art-layer"
-              in:fade={{ duration: ms(380) }}
-              out:fade={{ duration: ms(380) }}
+              class="big-art"
+              aria-hidden="true"
+              ondblclick={() => close(() => window.bsc.pillDone('expand'))}
             >
-              {#if nowPlaying?.artwork}
-                <img src={nowPlaying.artwork} alt="" draggable="false" />
-              {:else if values?.['look.moon'] === 'custom' && customIcon}
-                <img src={customIcon} alt="" draggable="false" />
-              {:else}
-                <svg viewBox="0 0 24 24" class="mark">
-                  <path d={markPath(values?.['look.moon'] ?? 'moon')} class="moon" />
-                </svg>
-              {/if}
+              {#key nowPlaying?.artwork ?? ''}
+                <div
+                  class="art-layer"
+                  in:fade={{ duration: ms(380) }}
+                  out:fade={{ duration: ms(380) }}
+                >
+                  {#if nowPlaying?.artwork}
+                    <img
+                      src={nowPlaying.artwork.replace(/-t\d+x\d+\./, '-t500x500.')}
+                      alt=""
+                      draggable="false"
+                    />
+                  {:else if values?.['look.moon'] === 'custom' && customIcon}
+                    <img src={customIcon} alt="" draggable="false" />
+                  {:else}
+                    <svg viewBox="0 0 24 24" class="mark">
+                      <path d={markPath(values?.['look.moon'] ?? 'moon')} class="moon" />
+                    </svg>
+                  {/if}
+                </div>
+              {/key}
             </div>
-          {/key}
-          {#if skin === 'vinyl' || skin === 'cassette'}<span class="hole" aria-hidden="true"
-            ></span>{/if}
-        </div>
-        {#if ringShown}
-          <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="46" class="ring-track" />
-            <circle
-              cx="50"
-              cy="50"
-              r="46"
-              class="ring-left"
-              pathLength="100"
-              stroke-dasharray={`${(ringLeft * 100).toFixed(2)} 100`}
-            />
-          </svg>
-        {/if}
-
-        {#if shownSize !== 'compact' && shownSize !== 'dot'}
-          <div class="text">
-            {#key `${nowPlaying?.title ?? ''}|${nowPlaying?.artist ?? ''}`}
-              <div class="lines" in:fly={{ y: 10, duration: ms(320), easing: cubicOut }}>
-                <span class="title-box" bind:this={titleBox}>
-                  <span
-                    class="title"
-                    class:marquee={(values?.['pill.marquee'] ?? true) &&
-                      overflow > 0 &&
-                      look.motion !== 'off'}
-                    style:--overflow={`${overflow}px`}
-                    style:--marquee-ms={`${Math.round(4000 + overflow * 40)}ms`}
-                    bind:this={titleText}
-                    >{typed}{#if values?.['look.typewriter'] && typed.length < (nowPlaying?.title ?? 'ReSound').length}<i
-                        class="caret"
-                      ></i>{/if}</span
-                  >
-                </span>
-                <span class="artist">
+            <div class="body">
+              <div class="meta">
+                <p class="c-title" title={nowPlaying?.title ?? ''}>
+                  {nowPlaying ? nowPlaying.title : 'Nothing playing'}
+                </p>
+                <p class="c-artist">
                   {#if nowPlaying?.playing && equaliser !== 'off'}
                     <span
                       class="eq {equaliser}"
@@ -649,121 +795,370 @@
                       aria-hidden="true"><i></i><i></i><i></i><i></i></span
                     >
                   {/if}
-                  <span class="who" class:sung={lyricLine !== ''}
-                    >{lyricLine || (nowPlaying ? nowPlaying.artist : 'Nothing playing')}</span
+                  <span class="who"
+                    >{nowPlaying ? nowPlaying.artist : 'Play something on SoundCloud'}</span
                   >
-                  {#if nowPlaying && (values?.['pill.time'] ?? true) && nowPlaying.duration > 0}
-                    <span class="time"
-                      >{formatClock(nowPlaying.elapsed)} / {formatClock(
-                        nowPlaying.duration
-                      )}</span
-                    >
-                  {/if}
-                </span>
+                </p>
+              </div>
+              {#if room.lyrics}
+                <div class="c-lyrics" aria-live="off">
+                  {#key lyricTrio[1]}
+                    <p class="dim">{lyricTrio[0]}</p>
+                    <p class="now" in:fly={{ y: 8, duration: ms(260), easing: cubicOut }}>
+                      {lyricTrio[1]}
+                    </p>
+                    <p class="dim">{lyricTrio[2]}</p>
+                  {/key}
+                </div>
+              {/if}
+              {#if room.visual}
+                <div class="c-visual">
+                  <PillVisualizer
+                    {bands}
+                    look={visualLook}
+                    colour={artworkColour && colour === 'artwork' ? artworkColour : '#f4f2fa'}
+                  />
+                </div>
+              {:else}
+                <div class="c-spacer"></div>
+              {/if}
+              <div class="c-progress">
+                <span>{nowPlaying ? formatClock(nowPlaying.elapsed) : '0:00'}</span>
+                <span class="track"
+                  ><span class="done" style:transform={`scaleX(${progress})`}></span></span
+                >
+                <span>{nowPlaying ? formatClock(nowPlaying.duration) : '0:00'}</span>
+              </div>
+              <div class="c-controls">
+                <button
+                  class="round small"
+                  title="Quieter (↓, or scroll)"
+                  aria-label="Turn ReSound down"
+                  use:ripple
+                  onclick={() => changeVolume('down')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path d="M15 12h5" /></svg
+                  >
+                </button>
+                <button
+                  class="round"
+                  title="Previous (←)"
+                  aria-label="Previous track"
+                  disabled={!nowPlaying}
+                  use:ripple
+                  onclick={() => window.bsc.pillPlayback('previous')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M7 6v12" /><path d="M18 6.5v11L9.5 12z" class="fill" /></svg
+                  >
+                </button>
+                <button
+                  class="round play"
+                  title={nowPlaying?.playing ? 'Pause (Space)' : 'Play (Space)'}
+                  aria-label={nowPlaying?.playing ? 'Pause' : 'Play'}
+                  disabled={!nowPlaying}
+                  use:ripple
+                  onclick={() => window.bsc.pillPlayback('playPause')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    {#if nowPlaying?.playing}
+                      <rect x="7" y="6" width="3.5" height="12" rx="1.2" class="fill" /><rect
+                        x="13.5"
+                        y="6"
+                        width="3.5"
+                        height="12"
+                        rx="1.2"
+                        class="fill"
+                      />
+                    {:else}
+                      <path d="M8.5 5.8v12.4L18.5 12z" class="fill" />
+                    {/if}
+                  </svg>
+                </button>
+                <button
+                  class="round"
+                  title="Next (→)"
+                  aria-label="Next track"
+                  disabled={!nowPlaying}
+                  use:ripple
+                  onclick={() => window.bsc.pillPlayback('next')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M17 6v12" /><path d="M6 6.5v11l8.5-5.5z" class="fill" /></svg
+                  >
+                </button>
+                <button
+                  class="round small"
+                  title="Louder (↑, or scroll)"
+                  aria-label="Turn ReSound up"
+                  use:ripple
+                  onclick={() => changeVolume('up')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path
+                      d="M15 12h5M17.5 9.5v5"
+                    /></svg
+                  >
+                </button>
+              </div>
+              {#if room.actions}
+                <div class="c-actions" class:icons={bodyWidth < 330}>
+                  <button
+                    class:on={sleepChoice !== 'off'}
+                    title="Sleep timer: press again for longer, then off"
+                    aria-label={sleepLabel(sleepChoice)}
+                    onclick={() => window.bsc.pillSleep(nextSleep(sleepChoice))}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"
+                      ><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z" /></svg
+                    ><span class="lbl">{sleepLabel(sleepChoice)}</span>
+                  </button>
+                  <button
+                    disabled={!nowPlaying}
+                    title="Same vibe: a station of songs like this one"
+                    aria-label="Same vibe"
+                    onclick={() => window.bsc.pillAction('same-vibe')}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"
+                      ><path
+                        d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"
+                      /></svg
+                    ><span class="lbl">Same vibe</span>
+                  </button>
+                  <button
+                    disabled={!nowPlaying}
+                    title="Copy the track’s link"
+                    aria-label="Copy link"
+                    onclick={() => {
+                      window.bsc.pillAction('copy-link')
+                      say('Link copied')
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"
+                      ><path
+                        d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+                      /></svg
+                    ><span class="lbl">Copy link</span>
+                  </button>
+                  <button
+                    class:on={values?.['pill.lyrics'] ?? false}
+                    title="Synced lyrics in the pill, from LRCLIB"
+                    aria-label="Lyrics"
+                    onclick={() => window.bsc.pillAction('lyrics-pane')}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"
+                      ><path d="M4 6h16M4 11h10M4 16h13M4 21h7" /></svg
+                    ><span class="lbl">Lyrics</span>
+                  </button>
+                </div>
+              {/if}
+            </div>
+            <button
+              class="menu corner"
+              title="Open ReSound (Enter). Right-click the pill for more"
+              aria-label="Open ReSound"
+              data-bsc-pill-expand
+              use:ripple
+              onclick={() => close(() => window.bsc.pillDone('expand'))}
+            >
+              <span class="burger" aria-hidden="true"><i></i><i></i></span>
+            </button>
+          </div>
+        {:else}
+          <div
+            class="art {values?.['pill.artShape'] ?? 'circle'}"
+            class:spin={(values?.['pill.artSpin'] ?? true) &&
+              (values?.['pill.artShape'] ?? 'circle') === 'circle' &&
+              look.motion === 'full'}
+            aria-hidden="true"
+            ondblclick={() => close(() => window.bsc.pillDone('expand'))}
+          >
+            {#key nowPlaying?.artwork ?? ''}
+              <div
+                class="art-layer"
+                in:fade={{ duration: ms(380) }}
+                out:fade={{ duration: ms(380) }}
+              >
+                {#if nowPlaying?.artwork}
+                  <img src={nowPlaying.artwork} alt="" draggable="false" />
+                {:else if values?.['look.moon'] === 'custom' && customIcon}
+                  <img src={customIcon} alt="" draggable="false" />
+                {:else}
+                  <svg viewBox="0 0 24 24" class="mark">
+                    <path d={markPath(values?.['look.moon'] ?? 'moon')} class="moon" />
+                  </svg>
+                {/if}
               </div>
             {/key}
+            {#if skin === 'vinyl' || skin === 'cassette'}<span class="hole" aria-hidden="true"
+              ></span>{/if}
           </div>
-        {/if}
-
-        <div class="controls">
-          <button
-            class="round"
-            title="Previous (←)"
-            aria-label="Previous track"
-            disabled={!nowPlaying}
-            use:ripple
-            onclick={() => window.bsc.pillPlayback('previous')}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"
-              ><path d="M7 6v12" /><path d="M18 6.5v11L9.5 12z" class="fill" /></svg
-            >
-          </button>
-          <button
-            class="round play"
-            title={nowPlaying?.playing ? 'Pause (Space)' : 'Play (Space)'}
-            aria-label={nowPlaying?.playing ? 'Pause' : 'Play'}
-            disabled={!nowPlaying}
-            use:ripple
-            onclick={() => window.bsc.pillPlayback('playPause')}
-          >
-            {#key nowPlaying?.playing ?? false}
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                in:scale={{ duration: ms(220), start: 0.4, easing: cubicOut }}
-              >
-                {#if nowPlaying?.playing}
-                  <rect x="7" y="6" width="3.5" height="12" rx="1.2" class="fill" /><rect
-                    x="13.5"
-                    y="6"
-                    width="3.5"
-                    height="12"
-                    rx="1.2"
-                    class="fill"
-                  />
-                {:else}
-                  <path d="M8.5 5.8v12.4L18.5 12z" class="fill" />
-                {/if}
-              </svg>
-            {/key}
-          </button>
-          <button
-            class="round"
-            title="Next (→)"
-            aria-label="Next track"
-            disabled={!nowPlaying}
-            use:ripple
-            onclick={() => window.bsc.pillPlayback('next')}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"
-              ><path d="M17 6v12" /><path d="M6 6.5v11l8.5-5.5z" class="fill" /></svg
-            >
-          </button>
-          {#if shownSize === 'large'}
-            <span class="divider" aria-hidden="true"></span>
-            <button
-              class="round small"
-              title="Quieter (↓, or scroll)"
-              aria-label="Turn ReSound down"
-              use:ripple
-              onclick={() => changeVolume('down')}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"
-                ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path d="M15 12h5" /></svg
-              >
-            </button>
-            <button
-              class="round small"
-              title="Louder (↑, or scroll)"
-              aria-label="Turn ReSound up"
-              use:ripple
-              onclick={() => changeVolume('up')}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"
-                ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path
-                  d="M15 12h5M17.5 9.5v5"
-                /></svg
-              >
-            </button>
+          {#if ringShown}
+            <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" class="ring-track" />
+              <circle
+                cx="50"
+                cy="50"
+                r="46"
+                class="ring-left"
+                pathLength="100"
+                stroke-dasharray={`${(ringLeft * 100).toFixed(2)} 100`}
+              />
+            </svg>
           {/if}
-        </div>
 
-        <!-- The capsule's own button, as drawn in the reference: two bars in a round, lighter well. -->
-        <button
-          class="menu"
-          title="Open ReSound (Enter). Right-click the pill for more"
-          aria-label="Open ReSound"
-          data-bsc-pill-expand
-          use:ripple
-          onclick={() => close(() => window.bsc.pillDone('expand'))}
-        >
-          <span class="burger" aria-hidden="true"><i></i><i></i></span>
-        </button>
+          {#if barText}
+            <div class="text">
+              {#key `${nowPlaying?.title ?? ''}|${nowPlaying?.artist ?? ''}`}
+                <div class="lines" in:fly={{ y: 10, duration: ms(320), easing: cubicOut }}>
+                  <span class="title-box" bind:this={titleBox}>
+                    <span
+                      class="title"
+                      class:marquee={(values?.['pill.marquee'] ?? true) &&
+                        overflow > 0 &&
+                        look.motion !== 'off'}
+                      style:--overflow={`${overflow}px`}
+                      style:--marquee-ms={`${Math.round(4000 + overflow * 40)}ms`}
+                      bind:this={titleText}
+                      >{typed}{#if values?.['look.typewriter'] && typed.length < (nowPlaying?.title ?? 'ReSound').length}<i
+                          class="caret"
+                        ></i>{/if}</span
+                    >
+                  </span>
+                  <span class="artist">
+                    {#if nowPlaying?.playing && equaliser !== 'off'}
+                      <span
+                        class="eq {equaliser}"
+                        class:still={look.motion === 'off'}
+                        aria-hidden="true"><i></i><i></i><i></i><i></i></span
+                      >
+                    {/if}
+                    <span class="who" class:sung={lyricLine !== ''}
+                      >{lyricLine || (nowPlaying ? nowPlaying.artist : 'Nothing playing')}</span
+                    >
+                    {#if nowPlaying && (values?.['pill.time'] ?? true) && nowPlaying.duration > 0}
+                      <span class="time"
+                        >{formatClock(nowPlaying.elapsed)} / {formatClock(
+                          nowPlaying.duration
+                        )}</span
+                      >
+                    {/if}
+                  </span>
+                </div>
+              {/key}
+            </div>
+          {/if}
 
-        {#if progressStyle === 'line' && nowPlaying}
-          <span class="line" aria-hidden="true"
-            ><span class="done" style:transform={`scaleX(${progress})`}></span></span
+          {#if barVisual}
+            <div class="bar-visual">
+              <PillVisualizer
+                {bands}
+                look={visualLook}
+                colour={artworkColour && colour === 'artwork' ? artworkColour : '#f4f2fa'}
+              />
+            </div>
+          {/if}
+          <div class="controls">
+            <button
+              class="round"
+              title="Previous (←)"
+              aria-label="Previous track"
+              disabled={!nowPlaying}
+              use:ripple
+              onclick={() => window.bsc.pillPlayback('previous')}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"
+                ><path d="M7 6v12" /><path d="M18 6.5v11L9.5 12z" class="fill" /></svg
+              >
+            </button>
+            <button
+              class="round play"
+              title={nowPlaying?.playing ? 'Pause (Space)' : 'Play (Space)'}
+              aria-label={nowPlaying?.playing ? 'Pause' : 'Play'}
+              disabled={!nowPlaying}
+              use:ripple
+              onclick={() => window.bsc.pillPlayback('playPause')}
+            >
+              {#key nowPlaying?.playing ?? false}
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  in:scale={{ duration: ms(220), start: 0.4, easing: cubicOut }}
+                >
+                  {#if nowPlaying?.playing}
+                    <rect x="7" y="6" width="3.5" height="12" rx="1.2" class="fill" /><rect
+                      x="13.5"
+                      y="6"
+                      width="3.5"
+                      height="12"
+                      rx="1.2"
+                      class="fill"
+                    />
+                  {:else}
+                    <path d="M8.5 5.8v12.4L18.5 12z" class="fill" />
+                  {/if}
+                </svg>
+              {/key}
+            </button>
+            <button
+              class="round"
+              title="Next (→)"
+              aria-label="Next track"
+              disabled={!nowPlaying}
+              use:ripple
+              onclick={() => window.bsc.pillPlayback('next')}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"
+                ><path d="M17 6v12" /><path d="M6 6.5v11l8.5-5.5z" class="fill" /></svg
+              >
+            </button>
+            {#if shownSize === 'large' && (!free || capW >= 520)}
+              <span class="divider" aria-hidden="true"></span>
+              <button
+                class="round small"
+                title="Quieter (↓, or scroll)"
+                aria-label="Turn ReSound down"
+                use:ripple
+                onclick={() => changeVolume('down')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path d="M15 12h5" /></svg
+                >
+              </button>
+              <button
+                class="round small"
+                title="Louder (↑, or scroll)"
+                aria-label="Turn ReSound up"
+                use:ripple
+                onclick={() => changeVolume('up')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><path d="M4 10v4h3l4 4V6L7 10z" class="fill" /><path
+                    d="M15 12h5M17.5 9.5v5"
+                  /></svg
+                >
+              </button>
+            {/if}
+          </div>
+
+          <!-- The capsule's own button, as drawn in the reference: two bars in a round, lighter well. -->
+          <button
+            class="menu"
+            title="Open ReSound (Enter). Right-click the pill for more"
+            aria-label="Open ReSound"
+            data-bsc-pill-expand
+            use:ripple
+            onclick={() => close(() => window.bsc.pillDone('expand'))}
           >
+            <span class="burger" aria-hidden="true"><i></i><i></i></span>
+          </button>
+
+          {#if progressStyle === 'line' && nowPlaying}
+            <span class="line" aria-hidden="true"
+              ><span class="done" style:transform={`scaleX(${progress})`}></span></span
+            >
+          {/if}
         {/if}
 
         {#if volume}
@@ -1792,5 +2187,327 @@
   }
   .curtain.shut {
     transform: translateX(0);
+  }
+
+  /* ── Your own shape (0.13.0) ───────────────────────────────────────────────────────── */
+
+  /* The grips: thin bars of light along the top edge and sides, round knobs at the corners,
+     there only while the pill is pointed at. They sit outside the capsule (which clips). */
+  .grip {
+    position: absolute;
+    z-index: 3;
+    opacity: 0;
+    transition: opacity 160ms;
+    -webkit-app-region: no-drag;
+  }
+  .grip.show {
+    opacity: 1;
+  }
+  .grip::after {
+    content: '';
+    position: absolute;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 55%);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
+  }
+  .grip.top {
+    left: 30%;
+    right: 30%;
+    top: -9px;
+    height: 12px;
+    cursor: ns-resize;
+  }
+  .grip.top::after {
+    left: 50%;
+    top: 4px;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+  }
+  .grip.left,
+  .grip.right {
+    top: 22%;
+    bottom: 22%;
+    width: 12px;
+    cursor: ew-resize;
+  }
+  .grip.left {
+    left: -9px;
+  }
+  .grip.right {
+    right: -9px;
+  }
+  .grip.left::after,
+  .grip.right::after {
+    top: 50%;
+    left: 4px;
+    width: 4px;
+    height: min(28px, 60%);
+    transform: translateY(-50%);
+  }
+  .grip.tl,
+  .grip.tr {
+    top: -9px;
+    width: 18px;
+    height: 18px;
+  }
+  .grip.tl {
+    left: -9px;
+    cursor: nwse-resize;
+  }
+  .grip.tr {
+    right: -9px;
+    cursor: nesw-resize;
+  }
+  /* The corners are handles without a mark: a knob would hang off the rounded corner. */
+  .grip.tl::after,
+  .grip.tr::after {
+    display: none;
+  }
+
+  /* A narrow bar keeps what fits: the play button, then just the cover. */
+  .pill.free.tight .controls .round:not(.play),
+  .pill.free.tight .divider {
+    display: none;
+  }
+  .pill.free.tiny {
+    justify-content: center;
+    gap: 6px;
+  }
+  .pill.free.tiny .controls,
+  .pill.free.tiny .menu {
+    display: none;
+  }
+
+  /* The card shapes: rounded corners instead of a capsule's ends. */
+  .pill.shape-wide,
+  .pill.shape-tall {
+    display: block;
+    padding: 0;
+    border-radius: 30px;
+  }
+  .pill-wrap:has(.shape-wide) .halo,
+  .pill-wrap:has(.shape-tall) .halo {
+    border-radius: 30px;
+  }
+  .lay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    gap: 16px;
+    padding: var(--pad);
+    box-sizing: border-box;
+  }
+  .lay.wide {
+    grid-template-columns: var(--art-size) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .lay.tall {
+    grid-template-rows: var(--art-size) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .big-art {
+    position: relative;
+    width: var(--art-size);
+    height: var(--art-size);
+    border-radius: 20px;
+    overflow: hidden;
+    background: rgb(255 255 255 / 8%);
+    box-shadow: 0 10px 26px rgb(0 0 0 / 40%);
+    display: grid;
+    place-items: center;
+    -webkit-app-region: no-drag;
+  }
+  .lay.tall .big-art {
+    justify-self: center;
+  }
+  .big-art .art-layer {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .big-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .big-art .mark {
+    width: 42%;
+    height: 42%;
+  }
+  .body {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .lay.tall .body {
+    text-align: center;
+  }
+  .meta {
+    flex: none;
+    min-width: 0;
+    padding-right: 44px;
+  }
+  .lay.tall .meta {
+    padding: 0 30px;
+  }
+  .meta p {
+    margin: 0;
+  }
+  .c-title {
+    font-size: 15px;
+    font-weight: 750;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .c-artist {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px !important;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .lay.tall .c-artist {
+    justify-content: center;
+  }
+  .c-lyrics {
+    flex: none;
+    height: 58px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .c-lyrics p {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+  .c-lyrics .now {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .c-lyrics .dim {
+    font-size: 12px;
+    color: color-mix(in srgb, var(--ink) 45%, transparent);
+    min-height: 1.3em;
+  }
+  .c-visual {
+    flex: 1;
+    min-height: 0;
+    max-height: 120px;
+  }
+  .bar-visual {
+    flex: none;
+    width: min(120px, 18%);
+    height: 26px;
+  }
+  .c-spacer {
+    flex: 1;
+  }
+  .c-progress {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+  .c-progress .track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 16%);
+    overflow: hidden;
+  }
+  .c-progress .done {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left;
+    transition: transform 1s linear;
+  }
+  .c-controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-app-region: no-drag;
+  }
+  .c-actions {
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 6px;
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+  }
+  .c-actions button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    white-space: nowrap;
+    border-radius: 999px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 650;
+    background: rgb(255 255 255 / 10%);
+    color: inherit;
+  }
+  .c-actions button:hover:not(:disabled) {
+    background: rgb(255 255 255 / 18%);
+  }
+  .c-actions svg {
+    width: 14px;
+    height: 14px;
+  }
+  .c-actions.icons button {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .c-actions.icons .lbl {
+    display: none;
+  }
+  .c-controls > button {
+    flex: none;
+  }
+  .c-actions button:disabled {
+    opacity: 0.45;
+  }
+  .c-actions button.on {
+    background: color-mix(in srgb, var(--halo) 45%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--halo) 80%, transparent);
+  }
+  .menu.corner {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+  }
+  .menu.corner .burger {
+    gap: 4px;
+  }
+  .menu.corner .burger i {
+    width: 15px;
+    height: 2.5px;
   }
 </style>

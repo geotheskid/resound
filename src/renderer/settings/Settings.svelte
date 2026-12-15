@@ -79,6 +79,8 @@
     // Sparkles: make it yours.
     customize:
       'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
+    // A capsule with a play mark: the pill player.
+    pill: 'M7 7h10a5 5 0 0 1 0 10H7A5 5 0 0 1 7 7zM10.5 10v4l3.5-2z',
     // A speaker.
     sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
     // Bars rising: your listening.
