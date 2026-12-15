@@ -2,6 +2,20 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.12.0
+
+- **Match my desktop.** A new accent, in Settings → Themes → Accent (or "accent desktop" in the
+  palette): ReSound takes the colour your desktop's GTK theme uses, which noctalia makes from your
+  wallpaper. Change the wallpaper and ReSound changes with it, a moment later. A colour too dark
+  for the black theme is lifted until it reads.
+- **Change things from the palette.** Ctrl+K can now set the pill's size and skin, the wallpaper,
+  the curtain pattern, the icon and the accent: type "skin vinyl" or "wallpaper rain" and press
+  Enter.
+- **Recent commands.** An empty palette now starts with the commands you ran last.
+- New palette commands: "Keyboard shortcuts", and "Let clicks pass through the pill".
+- The Re:Zero theme has a picture of its own in Settings → Themes. Before, its card showed
+  whatever your window looked like when it was first chosen, sometimes a page still loading.
+
 ## 0.11.1
 
 Fixes for overlapping and spacing in the window.

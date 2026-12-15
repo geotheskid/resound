@@ -4,9 +4,9 @@
  */
 
 import { LOOK_PRESETS } from './look-presets'
-import { SECTIONS, SECTION_LABELS } from './settings-schema'
+import { SECTIONS, SECTION_LABELS, SETTINGS, type SettingKey } from './settings-schema'
 
-export type PaletteKind = 'page' | 'action' | 'look' | 'settings' | 'search'
+export type PaletteKind = 'page' | 'action' | 'look' | 'settings' | 'set' | 'search'
 
 export type PaletteCommand = {
   id: string
@@ -64,8 +64,56 @@ const ACTIONS: [string, string, string, string][] = [
   ['sleep-30', 'Sleep in 30 minutes', 'timer stop', ''],
   ['sleep-track', 'Sleep after this track', 'timer stop end', ''],
   ['sleep-off', 'Cancel the sleep timer', 'timer', ''],
-  ['reload', 'Reload SoundCloud', 'refresh', 'Ctrl+R']
+  ['reload', 'Reload SoundCloud', 'refresh', 'Ctrl+R'],
+  ['shortcuts', 'Keyboard shortcuts', 'keys hotkeys bindings help', ''],
+  ['click-through', 'Let clicks pass through the pill', 'ghost overlay click-through', '']
 ]
+
+/**
+ * Settings the palette can change in one go ("Pill skin: Vinyl"), each with the words it is found
+ * by. Only these keys: main checks a `set:` command against this list before writing anything.
+ */
+export const PALETTE_SETTINGS: [SettingKey, string, string][] = [
+  ['pill.size', 'Pill size', 'mini player small large dot'],
+  ['pill.skin', 'Pill skin', 'mini player style'],
+  ['look.wallpaper', 'Wallpaper', 'background behind animated'],
+  ['look.curtainPattern', 'Curtain pattern', 'curtains open close'],
+  ['look.moon', 'Icon', 'logo mark moon'],
+  ['appearance.capsuleAccent', 'Accent', 'colour color theme']
+]
+
+/** Every `set:key=value` command: one per option of each setting above. */
+function settingCommands(): PaletteCommand[] {
+  const out: PaletteCommand[] = []
+  for (const [key, name, words] of PALETTE_SETTINGS) {
+    const def = SETTINGS[key] as {
+      options?: readonly string[]
+      labels?: Record<string, string>
+    }
+    for (const value of def.options ?? []) {
+      // A picture of your own is chosen in Settings, not here.
+      if (value === 'custom') continue
+      out.push({
+        id: `set:${key}=${value}`,
+        kind: 'set',
+        label: `${name}: ${def.labels?.[value] ?? value}`,
+        words: `${words} set change`,
+        hint: 'Set'
+      })
+    }
+  }
+  return out
+}
+
+/** A `set:` command's setting and value, or null for anything not on the list. */
+export function readSetCommand(id: string): { key: SettingKey; value: string } | null {
+  const match = /^set:([\w.]+)=([\w-]+)$/.exec(id)
+  if (!match) return null
+  const key = match[1] as SettingKey
+  if (!PALETTE_SETTINGS.some(([k]) => k === key)) return null
+  const def = SETTINGS[key] as { options?: readonly string[] }
+  return def.options?.includes(match[2]!) ? { key, value: match[2]! } : null
+}
 
 export function paletteCommands(): PaletteCommand[] {
   return [
@@ -96,7 +144,8 @@ export function paletteCommands(): PaletteCommand[] {
       label: `Settings: ${SECTION_LABELS[section]}`,
       words: 'preferences options',
       hint: 'Settings'
-    }))
+    })),
+    ...settingCommands()
   ]
 }
 
@@ -105,10 +154,25 @@ export function paletteCommands(): PaletteCommand[] {
  * label matches (then those at the start) come first. An empty query gives the first few of each
  * kind. A query always ends with "Search SoundCloud for …".
  */
-export function searchPalette(query: string, limit = 9): PaletteCommand[] {
+export function searchPalette(
+  query: string,
+  limit = 9,
+  recent: readonly string[] = []
+): PaletteCommand[] {
   const all = paletteCommands()
   const q = query.trim().toLowerCase()
-  if (!q) return all.filter((c) => c.kind === 'page' || c.kind === 'action').slice(0, limit)
+  if (!q) {
+    // What you ran last comes first, then the pages and actions.
+    const mine = recent
+      .map((id) => all.find((c) => c.id === id))
+      .filter((c): c is PaletteCommand => c !== undefined)
+      .slice(0, 4)
+      .map((c) => ({ ...c, hint: 'Recent' }))
+    const rest = all.filter(
+      (c) => (c.kind === 'page' || c.kind === 'action') && !mine.some((m) => m.id === c.id)
+    )
+    return [...mine, ...rest].slice(0, limit)
+  }
   const words = q.split(/\s+/)
   const scored = all
     .map((command) => {

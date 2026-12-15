@@ -26,11 +26,12 @@ export type CapsuleAccent =
   | 'otto'
   | 'wilhelm'
   | 'anastasia'
+  | 'desktop'
   | 'artwork'
   | 'custom'
 
 /** The accents drawn from a fixed pair of colours (not the artwork's, nor the listener's own). */
-export type PresetAccent = Exclude<CapsuleAccent, 'custom' | 'artwork'>
+export type PresetAccent = Exclude<CapsuleAccent, 'custom' | 'artwork' | 'desktop'>
 
 /** Each accent is two colours: the main one, and the one gradients and the night glow fade to. */
 export const CAPSULE_ACCENTS: Record<PresetAccent, [string, string]> = {
@@ -99,6 +100,7 @@ export const CAPSULE_ACCENT_OPTIONS = [
   'otto',
   'wilhelm',
   'anastasia',
+  'desktop',
   'artwork',
   'custom'
 ] as const
@@ -121,6 +123,7 @@ export const CAPSULE_ACCENT_LABELS: Record<CapsuleAccent, string> = {
   otto: 'Otto — merchant teal',
   wilhelm: 'Wilhelm — sword steel',
   anastasia: 'Anastasia — mint',
+  desktop: 'Match my desktop',
   artwork: 'Match the artwork',
   custom: 'Your own colour'
 }
@@ -141,6 +144,8 @@ export type CapsuleOptions = {
   ambient: boolean
   /** The playing artwork's colour (`#rrggbb`), used when `accent` is `artwork`. */
   artworkColour?: string
+  /** The desktop's GTK accent (`#rrggbb`), used when `accent` is `desktop`. */
+  desktopColour?: string
 }
 
 /** Whether a theme id is one of ours, so the tuning is only sent where something reads it. */
@@ -173,7 +178,7 @@ function shade(hex: string, amount: number): string {
 
 /** The two accent colours the options ask for. */
 export function capsuleColours(
-  options: Pick<CapsuleOptions, 'accent' | 'customAccent' | 'artworkColour'>
+  options: Pick<CapsuleOptions, 'accent' | 'customAccent' | 'artworkColour' | 'desktopColour'>
 ): {
   accent: string
   accent2: string
@@ -182,9 +187,11 @@ export function capsuleColours(
     const hex = readHex(options.customAccent)
     if (hex) return { accent: hex, accent2: shade(hex, 0.4) }
   }
-  if (options.accent === 'artwork') {
+  if (options.accent === 'artwork' || options.accent === 'desktop') {
     // Lifted until it reads on the near-black, as a dark sleeve's colour would vanish there.
-    const hex = readHex(options.artworkColour)
+    const hex = readHex(
+      options.accent === 'artwork' ? options.artworkColour : options.desktopColour
+    )
     if (hex) {
       let lifted = hex
       for (let i = 0; i < 10 && contrastOnVoid(lifted) < 4.5; i++) lifted = shade(lifted, 0.2)

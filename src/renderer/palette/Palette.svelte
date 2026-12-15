@@ -7,7 +7,31 @@
   let chosen = $state(0)
   let input = $state<HTMLInputElement | null>(null)
   let open = $state(false)
-  const results = $derived<PaletteCommand[]>(searchPalette(query))
+  // What was run lately, newest first, kept in this view's own storage (ids only).
+  const RECENT_KEY = 'resound.palette.recent'
+  let recent = $state<string[]>(readRecent())
+  const results = $derived<PaletteCommand[]>(searchPalette(query, 9, recent))
+
+  function readRecent(): string[] {
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+      return Array.isArray(raw)
+        ? raw.filter((x): x is string => typeof x === 'string').slice(0, 8)
+        : []
+    } catch {
+      return []
+    }
+  }
+
+  function remember(id: string): void {
+    if (id === 'search') return
+    recent = [id, ...recent.filter((r) => r !== id)].slice(0, 8)
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recent))
+    } catch {
+      // Storage refused: recent commands are only a convenience.
+    }
+  }
 
   $effect(() => {
     // A new query starts at the top of its results.
@@ -33,6 +57,7 @@
   function run(command: PaletteCommand | undefined): void {
     if (!command) return
     clickSound()
+    remember(command.id)
     window.bsc.paletteRun(command.id, command.kind === 'search' ? query : '')
   }
 
@@ -57,6 +82,7 @@
     action: 'M8 5l11 7-11 7z',
     look: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.7 0-1.1-.9-1.4-.9-2.5 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z',
     settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3',
+    set: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'
   }
 </script>

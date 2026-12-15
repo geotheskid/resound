@@ -147,6 +147,11 @@ vi.mock('./custom-icon', () => ({ chooseCustomIcon: vi.fn(), customIconDataUrl: 
 vi.mock('./desktop-colours', () => ({ writeDesktopColours: vi.fn() }))
 vi.mock('./autostart', () => ({ setStartAtLogin: vi.fn() }))
 vi.mock('./dnd', () => ({ doNotDisturb: () => Promise.resolve(false) }))
+vi.mock('./desktop-accent', () => ({
+  desktopAccent: () => null,
+  startDesktopAccent: vi.fn(),
+  stopDesktopAccent: vi.fn()
+}))
 vi.mock('./lyrics', () => ({
   getLyricsState: () => ({ state: 'idle' }),
   noticeNowPlaying: vi.fn(),

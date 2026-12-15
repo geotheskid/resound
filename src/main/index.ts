@@ -69,6 +69,7 @@ import {
   setPillPlacement
 } from './pill'
 import { artworkAccent, noteArtwork } from './artwork-accent'
+import { desktopAccent, startDesktopAccent, stopDesktopAccent } from './desktop-accent'
 import { frameCss, lookChromeCss, lookExtrasPageCss, lookPageCss, readLook } from '@shared/look'
 import {
   applyListening,
@@ -83,7 +84,14 @@ import {
 import { hiddenArtistsCss, readListeningAction } from '@shared/listening'
 import { applySound, soundSleepChanged, startSound, stopSound } from './sound'
 import { moodLevel } from '@shared/sound'
-import { linkAtTime, PAGE_URLS, readPaletteRun, sameVibeUrl, searchUrl } from '@shared/palette'
+import {
+  linkAtTime,
+  PAGE_URLS,
+  readPaletteRun,
+  readSetCommand,
+  sameVibeUrl,
+  searchUrl
+} from '@shared/palette'
 import { LOOK_PRESETS, presetValues } from '@shared/look-presets'
 import { lookForHour } from '@shared/look-extras'
 import { chooseCustomIcon, customIconDataUrl } from './custom-icon'
@@ -1836,7 +1844,8 @@ function capsuleOptions(): CapsuleOptions {
     roundness: settings.get('appearance.capsuleRoundness'),
     glow: settings.get('appearance.capsuleGlow'),
     ambient: settings.get('appearance.capsuleAmbient'),
-    ...(artworkAccent() ? { artworkColour: artworkAccent() ?? '' } : {})
+    ...(artworkAccent() ? { artworkColour: artworkAccent() ?? '' } : {}),
+    ...(desktopAccent() ? { desktopColour: desktopAccent() ?? '' } : {})
   }
 }
 
@@ -2394,9 +2403,17 @@ function startExtras(): void {
     setTimeout(everyMinute, 60_000)
   }
   setTimeout(everyMinute, 60_000)
+  // "Match my desktop": a new wallpaper (noctalia re-themes GTK from it) re-colours ReSound.
+  startDesktopAccent(() => {
+    if (settings.get('appearance.capsuleAccent') === 'desktop') {
+      applyLiveSettings()
+      broadcastSettings(settings.getAll())
+    }
+  })
   app.on('before-quit', () => {
     flushListening()
     stopSound()
+    stopDesktopAccent()
   })
 }
 
@@ -2560,6 +2577,11 @@ function runPaletteCommand(id: string, arg: string): void {
     return
   }
   if (kind === 'settings') return openSettingsAt(name)
+  if (kind === 'set') {
+    const set = readSetCommand(id)
+    if (set) writeSettings({ [set.key]: set.value })
+    return
+  }
   switch (name) {
     case 'play-pause':
       return pressPlayback('playPause')
@@ -2605,5 +2627,11 @@ function runPaletteCommand(id: string, arg: string): void {
       return
     case 'reload':
       return shell.content.webContents.reload()
+    case 'shortcuts':
+      return openSettingsAt('shortcuts')
+    case 'click-through':
+      writeSettings({ 'pill.clickThrough': !settings.get('pill.clickThrough') })
+      refreshTray()
+      return
   }
 }

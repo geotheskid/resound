@@ -266,9 +266,9 @@ fade; pure half `shared/sound.ts`; the engine's `compressor`/`trim`/`dip` in `re
 `main/hyprland.ts` (`hyprctl` and the event socket; pure half `shared/hyprland.ts`; the pill moves
 by Lua dispatch, and **Hyprland resizes a floating window about its centre once the client has
 drawn the size**, so `applySize` waits for the new size before moving), `main/custom-icon.ts`,
-`main/desktop-colours.ts`, `main/autostart.ts` (XDG entry, packaged only), `main/dnd.ts`
+`main/desktop-colours.ts`, `main/desktop-accent.ts` (0.12.0: "Match my desktop", the GTK 4 accent noctalia writes in `~/.config/gtk-4.0`, watched; pure half `shared/desktop-accent.ts`), `main/autostart.ts` (XDG entry, packaged only), `main/dnd.ts`
 (noctalia's Do Not Disturb). Pure: `shared/palette.ts` (the palette's commands, `linkAtTime`,
-`sameVibeUrl`), `shared/look-extras.ts` (wallpapers, pointers, liquid glass, marks),
+`sameVibeUrl`; `set:key=value` commands only for `PALETTE_SETTINGS`, checked by `readSetCommand`), `shared/look-extras.ts` (wallpapers, pointers, liquid glass, marks),
 `shared/look-share.ts`, `shared/battery.ts` (`batterySaved`). The extras are wired at the end of
 `index.ts` (`startExtras`, `applyExtras`, `registerExtrasIpc`, `runPaletteCommand`).
 **Settings → Customize** (0.10.0) is `look.*` and `pill.*` in the schema: `shared/look.ts` turns
