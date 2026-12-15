@@ -8,6 +8,7 @@
   import type { ListeningView } from '@shared/listening'
   import { markPath } from '@shared/look-extras'
   import { tickOnPress } from '../lib/clicks'
+  import { startFrameClock } from '../lib/frame-clock'
 
   /*
    * Our navigation rail: a pill of dark glass at the window's left edge. Every entry is a page
@@ -100,6 +101,9 @@
       indicator = el ? { top: el.offsetTop, height: el.offsetHeight } : null
     })
   })
+
+  // The playing bars move on one clock with any other loop here (lib/frame-clock.ts).
+  onMount(() => startFrameClock())
 
   onMount(() => {
     const offTick = tickOnPress()
@@ -631,9 +635,12 @@
   }
   .eq i {
     width: 3px;
-    height: 30%;
+    height: 100%;
     border-radius: 2px;
     background: var(--bsc-accent);
+    /* Stretched, never resized: a height animation lays out and repaints every frame. */
+    transform: scaleY(0.3);
+    transform-origin: bottom;
   }
   .playing .eq i {
     animation: bounce 0.9s ease-in-out infinite;
@@ -645,25 +652,29 @@
   .eq.dots {
     align-items: center;
   }
+  .eq.wave i {
+    transform-origin: center;
+  }
   .eq.dots i {
     width: 3px;
     height: 3px;
     border-radius: 50%;
+    transform: none;
   }
   .playing .eq.dots i {
     animation-name: dot;
   }
   .still .playing .eq i {
     animation: none;
-    height: 70%;
+    transform: scaleY(0.7);
   }
   @keyframes wave {
     0%,
     100% {
-      height: 25%;
+      transform: scaleY(0.25);
     }
     50% {
-      height: 85%;
+      transform: scaleY(0.85);
     }
   }
   @keyframes dot {
@@ -722,16 +733,16 @@
   @keyframes bounce {
     0%,
     100% {
-      height: 30%;
+      transform: scaleY(0.3);
     }
     50% {
-      height: 100%;
+      transform: scaleY(1);
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .playing .eq i {
       animation: none;
-      height: 70%;
+      transform: scaleY(0.7);
     }
   }
   /* Recently played artists: round faces in a row, or a column on the narrow rail. */

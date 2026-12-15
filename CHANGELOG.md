@@ -2,6 +2,18 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## 0.12.2
+
+Faster on low-end laptops, with nothing taken away.
+
+- The pill uses about half the CPU while a song plays (measured on a 2-core AMD 3015e: from about
+  76% to about 41% of one core). Its glow, spinning cover, playing bars and scrolling title look
+  the same, but now move together, 30 times a second, and the glow is drawn once and faded
+  instead of being repainted on every frame.
+- The play button's "Playing pulse" in SoundCloud's page no longer repaints the page on every
+  frame, and the sidebar's playing bars are cheaper the same way.
+- Fixed: with the "Bars" playing indicator, the pill drew it as three menu lines.
+
 ## 0.12.1
 
 - **A sleep button in the pill's card.** Press it for 30 minutes, again for an hour, again for the

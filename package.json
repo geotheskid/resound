@@ -1,6 +1,6 @@
 {
   "name": "resound",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "ReSound — a glassy, Re:Zero-themed SoundCloud client, built on BetterSoundCloud",
   "desktopName": "resound.desktop",
   "author": {

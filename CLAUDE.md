@@ -271,6 +271,12 @@ drawn the size**, so `applySize` waits for the new size before moving), `main/cu
 `sameVibeUrl`; `set:key=value` commands only for `PALETTE_SETTINGS`, checked by `readSetCommand`), `shared/look-extras.ts` (wallpapers, pointers, liquid glass, marks),
 `shared/look-share.ts`, `shared/battery.ts` (`batterySaved`). The extras are wired at the end of
 `index.ts` (`startExtras`, `applyExtras`, `registerExtrasIpc`, `runPaletteCommand`).
+**Endless decorative loops** (0.12.2): measured on a 2-core AMD 3015e, every frame Chromium draws
+costs CPU in the view, the GPU process AND main (Wayland), whatever is drawn. So a view's
+`infinite` animations run on one clock, `startFrameClock()` (`renderer/lib/frame-clock.ts`, 30
+ticks a second, paused while hidden; the pill and sidebar start it), and a loop animates only
+`transform` or `opacity`: never `box-shadow`, `height` or a filter, which repaint every frame (the
+pill's glow is a `.halo` layer behind it, the page's pulse a `::after` over the button).
 **Settings → Customize** (0.10.0) is `look.*` and `pill.*` in the schema: `shared/look.ts` turns
 them into SoundCloud's page sheet (`lookPageCss`, after the capsule sheet), our views' tokens
 (`lookChromeCss`) and the frame view's colour (`frameCss`); `setContentAppearance`'s `frame`

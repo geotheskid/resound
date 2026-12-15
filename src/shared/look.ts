@@ -266,12 +266,25 @@ export function lookPageCss(look: Look): string {
 }`)
   }
   if (look.playingPulse && look.motion === 'full') {
-    css.push(`.playControls__play.playing, .sc-button-pause {
+    // The glow is drawn once, on a layer of its own over the button, and only its opacity
+    // pulses: animating the button's box-shadow repainted SoundCloud's page on every frame while
+    // music played, the dearest thing on a low-end laptop (measured 2026-12-14). Both buttons are
+    // already positioned (`.sc-button` is relative), so the layer sits exactly on them.
+    css.push(`.playControls__play.playing { position: relative; }
+.playControls__play.playing::after, .sc-button-pause::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 calc(var(--rz-glow) * 22px + 4px) 2px rgb(var(--rz-accent-rgb) / 45%);
+  opacity: 0;
+  will-change: opacity;
   animation: rs-pulse ${speed(2400)} ease-in-out infinite;
 }
 @keyframes rs-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--rz-accent-rgb) / 0%); }
-  50% { box-shadow: 0 0 calc(var(--rz-glow) * 22px + 4px) 2px rgb(var(--rz-accent-rgb) / 45%); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }`)
   }
 
